@@ -10,6 +10,7 @@ import apiRouter from "./src/routes/index.ts";
 import { notFound } from "./src/middlewares/notFound.ts";
 import { errorHandler } from "./src/middlewares/errorHandler.ts";
 import { generateOpenApiDocument } from "./src/openapi.ts";
+import prisma, { checkDatabaseConnection } from "./prisma/client.ts";
 
 const corsOrigin =
   env.CORS_ORIGIN === "*"
@@ -36,6 +37,22 @@ app.use(notFound);
 // 5. Global error handler
 app.use(errorHandler);
 
-app.listen(env.PORT, () => {
+const server = app.listen(env.PORT, async () => {
   console.log(`Server is running on http://localhost:${env.PORT} (${env.NODE_ENV})`);
+
+  try {
+    await checkDatabaseConnection();
+    console.log("Database connection: OK");
+  } catch (error) {
+    console.error("Database connection: FAILED. Check DATABASE_URL.", error);
+  }
 });
+
+const shutdown = async () => {
+  server.close();
+  await prisma.$disconnect();
+  process.exit(0);
+};
+
+process.on("SIGINT", shutdown);
+process.on("SIGTERM", shutdown);
