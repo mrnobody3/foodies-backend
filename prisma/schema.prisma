@@ -1,5 +1,9 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
+// Foodies database schema.
+// Docs: https://pris.ly/d/prisma-schema
+//
+// IDs are 24-char hex strings (MongoDB ObjectId format) so the existing CSV
+// seed data can be imported as is. Use `generateId()` from
+// src/helpers/generateId.ts when creating new records via the API.
 
 generator client {
   provider = "prisma-client"
@@ -10,4 +14,129 @@ datasource db {
   provider = "postgresql"
 }
 
-// Models here
+model User {
+  id        String   @id @db.VarChar(24)
+  name      String
+  email     String   @unique
+  password  String
+  avatar    String?
+  token     String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  recipes      Recipe[]
+  favorites    Favorite[]
+  testimonials Testimonial[]
+  following    Follower[]    @relation("UserFollowing")
+  followers    Follower[]    @relation("UserFollowers")
+
+  @@map("users")
+}
+
+model Category {
+  id    String  @id @db.VarChar(24)
+  name  String  @unique
+  thumb String?
+
+  recipes Recipe[]
+
+  @@map("categories")
+}
+
+model Area {
+  id   String @id @db.VarChar(24)
+  name String @unique
+
+  recipes Recipe[]
+
+  @@map("areas")
+}
+
+model Ingredient {
+  id   String  @id @db.VarChar(24)
+  name String  @unique
+  desc String?
+  img  String?
+
+  recipes RecipeIngredient[]
+
+  @@map("ingredients")
+}
+
+model Recipe {
+  id           String   @id @db.VarChar(24)
+  title        String
+  description  String
+  instructions String
+  thumb        String?
+  /// Cooking time in minutes
+  time         Int
+  ownerId      String   @db.VarChar(24)
+  categoryId   String   @db.VarChar(24)
+  areaId       String   @db.VarChar(24)
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  owner       User               @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  category    Category           @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  area        Area               @relation(fields: [areaId], references: [id], onDelete: Restrict)
+  ingredients RecipeIngredient[]
+  favorites   Favorite[]
+
+  @@index([categoryId])
+  @@index([areaId])
+  @@index([ownerId])
+  @@map("recipes")
+}
+
+model RecipeIngredient {
+  recipeId     String @db.VarChar(24)
+  ingredientId String @db.VarChar(24)
+  measure      String
+
+  recipe     Recipe     @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  ingredient Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Restrict)
+
+  @@id([recipeId, ingredientId])
+  @@index([ingredientId])
+  @@map("recipe_ingredients")
+}
+
+model Favorite {
+  userId    String   @db.VarChar(24)
+  recipeId  String   @db.VarChar(24)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recipe Recipe @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+
+  @@id([userId, recipeId])
+  @@index([recipeId])
+  @@map("favorites")
+}
+
+/// Self-follows are rejected by a CHECK constraint added in the init migration.
+model Follower {
+  followerId  String   @db.VarChar(24)
+  followingId String   @db.VarChar(24)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  follower  User @relation("UserFollowing", fields: [followerId], references: [id], onDelete: Cascade)
+  following User @relation("UserFollowers", fields: [followingId], references: [id], onDelete: Cascade)
+
+  @@id([followerId, followingId])
+  @@index([followingId])
+  @@map("followers")
+}
+
+model Testimonial {
+  id          String   @id @db.VarChar(24)
+  ownerId     String   @db.VarChar(24)
+  testimonial String
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId])
+  @@map("testimonials")
+}
