@@ -13,9 +13,7 @@ import { generateOpenApiDocument } from "./src/openapi.ts";
 import prisma, { checkDatabaseConnection } from "./prisma/client.ts";
 
 const corsOrigin =
-  env.CORS_ORIGIN === "*"
-    ? "*"
-    : env.CORS_ORIGIN.split(",").map((origin) => origin.trim());
+  env.CORS_ORIGIN === "*" ? "*" : env.CORS_ORIGIN.split(",").map((origin) => origin.trim());
 
 const app = express();
 
@@ -37,15 +35,14 @@ app.use(notFound);
 // 5. Global error handler
 app.use(errorHandler);
 
-const server = app.listen(env.PORT, async () => {
+const server = app.listen(env.PORT, () => {
   console.log(`Server is running on http://localhost:${env.PORT} (${env.NODE_ENV})`);
 
-  try {
-    await checkDatabaseConnection();
-    console.log("Database connection: OK");
-  } catch (error) {
-    console.error("Database connection: FAILED. Check DATABASE_URL.", error);
-  }
+  checkDatabaseConnection()
+    .then(() => console.log("Database connection: OK"))
+    .catch((error: unknown) =>
+      console.error("Database connection: FAILED. Check DATABASE_URL.", error),
+    );
 });
 
 const shutdown = async () => {
@@ -54,5 +51,12 @@ const shutdown = async () => {
   process.exit(0);
 };
 
-process.on("SIGINT", shutdown);
-process.on("SIGTERM", shutdown);
+const handleSignal = () => {
+  shutdown().catch((error: unknown) => {
+    console.error("Error during shutdown", error);
+    process.exit(1);
+  });
+};
+
+process.on("SIGINT", handleSignal);
+process.on("SIGTERM", handleSignal);
