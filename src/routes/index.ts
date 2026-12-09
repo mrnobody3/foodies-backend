@@ -1,8 +1,8 @@
-import { Router } from "express";
-import healthRouter from "./health.routes.ts";
+import { Router } from 'express';
+import healthRouter from './health.routes.ts';
 
 const apiRouter = Router();
 
-apiRouter.use("/health", healthRouter);
+apiRouter.use('/health', healthRouter);
 
 export default apiRouter;
