@@ -16,12 +16,7 @@ const prismaErrors: Record<string, [number, string]> = {
   P2025: [404, "Resource not found"],
 };
 
-export const errorHandler = (
-  err: AppError,
-  _req: Request,
-  res: Response,
-  _next: NextFunction,
-) => {
+export const errorHandler = (err: AppError, _req: Request, res: Response, _next: NextFunction) => {
   let status = err.status ?? err.statusCode ?? 500;
   let message = err.message || "Internal Server Error";
 
