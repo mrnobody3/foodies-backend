@@ -2,7 +2,6 @@
 
 REST API для командного проєкту **Foodies** на Node.js + Express 5 (TypeScript, ESM).
 
-
 ## Вимоги
 
 - **Node.js** >= 20 (рекомендовано 22 LTS)
@@ -11,16 +10,16 @@ REST API для командного проєкту **Foodies** на Node.js + E
 
 ## Технологічний стек
 
-| Технологія           | Призначення                          |
-| -------------------- | ------------------------------------ |
-| Express 5            | Веб-фреймворк                        |
-| TypeScript + tsx     | Мова та запуск `.ts` без збірки      |
-| cors                 | CORS                                 |
-| morgan               | Логування HTTP-запитів               |
-| dotenv               | Змінні середовища                    |
-| swagger-ui-express   | Swagger UI (`/api-docs`)             |
-| PostgreSQL + Prisma 7 | БД та ORM (`@prisma/adapter-pg`)    |
-| Zod, JWT             | Встановлені під наступні етапи       |
+| Технологія            | Призначення                      |
+| --------------------- | -------------------------------- |
+| Express 5             | Веб-фреймворк                    |
+| TypeScript + tsx      | Мова та запуск `.ts` без збірки  |
+| cors                  | CORS                             |
+| morgan                | Логування HTTP-запитів           |
+| dotenv                | Змінні середовища                |
+| swagger-ui-express    | Swagger UI (`/api-docs`)         |
+| PostgreSQL + Prisma 7 | БД та ORM (`@prisma/adapter-pg`) |
+| Zod, JWT              | Встановлені під наступні етапи   |
 
 ## Локальний запуск
 
@@ -64,22 +63,22 @@ REST API для командного проєкту **Foodies** на Node.js + E
 
 Формат: `postgresql://USER:PASSWORD@HOST:PORT/DATABASE?schema=public`
 
-| Середовище                | Приклад                                                              |
-| ------------------------- | -------------------------------------------------------------------- |
-| Локальний Postgres (Homebrew, без пароля) | `postgresql://<ваш_юзер_macOS>@localhost:5432/foodies?schema=public` |
-| Docker (команда вище)     | `postgresql://postgres:postgres@localhost:5432/foodies?schema=public` |
+| Середовище                                | Приклад                                                               |
+| ----------------------------------------- | --------------------------------------------------------------------- |
+| Локальний Postgres (Homebrew, без пароля) | `postgresql://<ваш_юзер_macOS>@localhost:5432/foodies?schema=public`  |
+| Docker (команда вище)                     | `postgresql://postgres:postgres@localhost:5432/foodies?schema=public` |
 
 Без `DATABASE_URL` сервер не стартує (явна помилка при імпорті Prisma Client).
 
 ### Міграції
 
-| Сценарій                                   | Команда                     |
-| ------------------------------------------ | --------------------------- |
-| Застосувати міграції локально              | `npm run db:migrate`        |
+| Сценарій                                   | Команда                                |
+| ------------------------------------------ | -------------------------------------- |
+| Застосувати міграції локально              | `npm run db:migrate`                   |
 | Змінили `schema.prisma` → нова міграція    | `npm run db:migrate -- --name <назва>` |
-| Застосувати міграції на сервері (prod/CI)  | `npm run db:migrate:deploy` |
-| Перестворити БД з нуля (видаляє всі дані!) | `npm run db:reset`          |
-| Переглянути дані в браузері                | `npm run db:studio`         |
+| Застосувати міграції на сервері (prod/CI)  | `npm run db:migrate:deploy`            |
+| Перестворити БД з нуля (видаляє всі дані!) | `npm run db:reset`                     |
+| Переглянути дані в браузері                | `npm run db:studio`                    |
 
 Міграції лежать у `prisma/migrations/` і комітяться в Git. Не редагуйте вже застосовані міграції — створюйте нові.
 
@@ -87,43 +86,42 @@ REST API для командного проєкту **Foodies** на Node.js + E
 
 9 таблиць. ID — рядки `VARCHAR(24)` у форматі MongoDB ObjectId (сумісні з CSV-даними для сідингу). Для нових записів використовуйте `generateId()` з `src/helpers/generateId.ts`.
 
-| Таблиця              | Ключ                          | Зв'язки (`onDelete`)                                                    |
-| -------------------- | ----------------------------- | ----------------------------------------------------------------------- |
-| `users`              | `id`, unique `email`          | —                                                                       |
-| `categories`         | `id`, unique `name`           | —                                                                       |
-| `areas`              | `id`, unique `name`           | —                                                                       |
-| `ingredients`        | `id`, unique `name`           | —                                                                       |
+| Таблиця              | Ключ                          | Зв'язки (`onDelete`)                                                                           |
+| -------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------- |
+| `users`              | `id`, unique `email`          | —                                                                                              |
+| `categories`         | `id`, unique `name`           | —                                                                                              |
+| `areas`              | `id`, unique `name`           | —                                                                                              |
+| `ingredients`        | `id`, unique `name`           | —                                                                                              |
 | `recipes`            | `id`                          | `ownerId` → users (Cascade), `categoryId` → categories (Restrict), `areaId` → areas (Restrict) |
-| `recipe_ingredients` | (`recipeId`, `ingredientId`)  | → recipes (Cascade), → ingredients (Restrict); поле `measure`            |
-| `favorites`          | (`userId`, `recipeId`)        | → users (Cascade), → recipes (Cascade)                                   |
-| `followers`          | (`followerId`, `followingId`) | → users (Cascade) ×2; `CHECK (followerId <> followingId)`               |
-| `testimonials`       | `id`                          | `ownerId` → users (Cascade)                                             |
+| `recipe_ingredients` | (`recipeId`, `ingredientId`)  | → recipes (Cascade), → ingredients (Restrict); поле `measure`                                  |
+| `favorites`          | (`userId`, `recipeId`)        | → users (Cascade), → recipes (Cascade)                                                         |
+| `followers`          | (`followerId`, `followingId`) | → users (Cascade) ×2; `CHECK (followerId <> followingId)`                                      |
+| `testimonials`       | `id`                          | `ownerId` → users (Cascade)                                                                    |
 
 Індекси: усі FK-колонки (`recipes.categoryId/areaId/ownerId`, `recipe_ingredients.ingredientId`, `favorites.recipeId`, `followers.followingId`, `testimonials.ownerId`). Популярність рецептів рахується як кількість записів у `favorites`.
 
 ## Змінні середовища
 
-| Змінна         | Опис                                                                 | За замовчуванням |
-| -------------- | -------------------------------------------------------------------- | ---------------- |
-| `PORT`         | Порт сервера                                                         | `3000`           |
+| Змінна         | Опис                                                                  | За замовчуванням |
+| -------------- | --------------------------------------------------------------------- | ---------------- |
+| `PORT`         | Порт сервера                                                          | `3000`           |
 | `NODE_ENV`     | `development` / `production`. У `development` помилки містять `stack` | `development`    |
 | `CORS_ORIGIN`  | Дозволені origin через кому, або `*`                                  | `*`              |
-| `DATABASE_URL` | Рядок підключення до PostgreSQL (**обов'язкова**)          | —                |
-| `JWT_SECRET`   | Секрет для підпису JWT                                   | —                |
-
+| `DATABASE_URL` | Рядок підключення до PostgreSQL (**обов'язкова**)                     | —                |
+| `JWT_SECRET`   | Секрет для підпису JWT                                                | —                |
 
 ## Доступні скрипти
 
-| Команда                   | Опис                                              |
-| ------------------------- | ------------------------------------------------- |
-| `npm run dev`             | Запуск з hot reload (`tsx watch`)                 |
-| `npm start`               | Запуск сервера (`tsx app.ts`)                     |
-| `npm run typecheck`       | Перевірка типів TypeScript (`tsc --noEmit`)       |
-| `npm run db:migrate`      | Створити/застосувати міграції (dev)               |
+| Команда                     | Опис                                            |
+| --------------------------- | ----------------------------------------------- |
+| `npm run dev`               | Запуск з hot reload (`tsx watch`)               |
+| `npm start`                 | Запуск сервера (`tsx app.ts`)                   |
+| `npm run typecheck`         | Перевірка типів TypeScript (`tsc --noEmit`)     |
+| `npm run db:migrate`        | Створити/застосувати міграції (dev)             |
 | `npm run db:migrate:deploy` | Застосувати міграції без генерації нових (prod) |
-| `npm run db:reset`        | Скинути БД і застосувати всі міграції з нуля      |
-| `npm run db:generate`     | Генерація Prisma Client                           |
-| `npm run db:studio`       | Prisma Studio — GUI для перегляду даних           |
+| `npm run db:reset`          | Скинути БД і застосувати всі міграції з нуля    |
+| `npm run db:generate`       | Генерація Prisma Client                         |
+| `npm run db:studio`         | Prisma Studio — GUI для перегляду даних         |
 
 ## Перевірка
 
