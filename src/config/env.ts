@@ -52,6 +52,11 @@ export const env = {
     7 * 24 * 60 * 60,
     'JWT_REFRESH_EXPIRES_IN',
   ),
+
+  // Cloudinary: recipe photos and avatars
+  CLOUDINARY_CLOUD_NAME: process.env.CLOUDINARY_CLOUD_NAME || '',
+  CLOUDINARY_API_KEY: process.env.CLOUDINARY_API_KEY || '',
+  CLOUDINARY_API_SECRET: process.env.CLOUDINARY_API_SECRET || '',
 };
 
 // Fail fast on a missing secret so a misconfigured deployment does not boot
