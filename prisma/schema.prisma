@@ -69,6 +69,7 @@ model Recipe {
   description  String
   instructions String
   thumb        String?
+  thumbId      String?
   /// Cooking time in minutes
   time         Int
   ownerId      String   @db.VarChar(24)
