@@ -1,4 +1,4 @@
-import "dotenv/config";
+import 'dotenv/config';
 
 export const env = {
   PORT: Number(process.env.PORT) || 3000,
@@ -11,4 +11,4 @@ export const env = {
   CLOUDINARY_API_SECRET: process.env.CLOUDINARY_API_SECRET || "",
 };
 
-export const isDev = env.NODE_ENV === "development";
+export const isDev = env.NODE_ENV === 'development';
