@@ -3,6 +3,8 @@ import type { Request, Response } from 'express';
 import { HttpError } from '../helpers/HttpError.ts';
 import * as favoritesService from '../services/favorites.service.ts';
 
+import { FavoritesQuerySchema } from '../schemas/favorites.schema.ts';
+
 type FavoriteParams = {
   recipeId: string;
 };
@@ -36,4 +38,26 @@ export const removeFavorite = async (
   await favoritesService.removeFavorite(req.user.id, req.params.recipeId);
 
   res.status(204).end();
+};
+
+export const getFavorites = async (req: Request, res: Response) => {
+  if (!req.user) {
+    throw new HttpError(401, 'Not authorized');
+  }
+
+  const result = FavoritesQuerySchema.safeParse(req.query);
+
+  if (!result.success) {
+    throw new HttpError(400, 'Invalid pagination parameters');
+  }
+
+  const { page, limit } = result.data;
+
+  const favorites = await favoritesService.listFavorites(
+    req.user.id,
+    page,
+    limit,
+  );
+
+  res.status(200).json(favorites);
 };

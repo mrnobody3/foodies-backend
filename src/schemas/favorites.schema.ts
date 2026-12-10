@@ -7,6 +7,13 @@ export const FavoriteParamsSchema = z.object({
   }),
 });
 
+export const FavoritesQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).max(100000).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(12),
+});
+
+export type FavoritesQuery = z.infer<typeof FavoritesQuerySchema>;
+
 const FavoriteResponseSchema = registry.register(
   'FavoriteResponse',
   z.object({
@@ -61,5 +68,59 @@ registry.registerPath({
     400: { description: 'Invalid recipe ID' },
     401: { description: 'Unauthorized' },
     404: { description: 'Recipe not found' },
+  },
+});
+
+const FavoriteRecipeSchema = registry.register(
+  'FavoriteRecipe',
+  z.object({
+    id: z.string(),
+    title: z.string(),
+    description: z.string(),
+    thumb: z.string().nullable(),
+    owner: z.object({
+      id: z.string(),
+      name: z.string(),
+      avatar: z.string().nullable(),
+    }),
+    isFavorite: z.literal(true),
+  }),
+);
+
+const FavoritesListResponseSchema = registry.register(
+  'FavoritesListResponse',
+  z.object({
+    total: z.number().int().nonnegative(),
+    page: z.number().int().positive(),
+    limit: z.number().int().positive(),
+    totalPages: z.number().int().nonnegative(),
+    data: z.array(FavoriteRecipeSchema),
+  }),
+);
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/recipes/favorites',
+  tags: ['Recipes'],
+  summary: 'Get current user favorites',
+  security: [{ bearerAuth: [] }],
+  request: {
+    query: FavoritesQuerySchema,
+  },
+  responses: {
+    200: {
+      description: 'Paginated list of favorite recipes',
+      content: {
+        'application/json': {
+          schema: FavoritesListResponseSchema,
+        },
+      },
+    },
+    400: {
+      description: 'Invalid pagination parameters',
+    },
+    401: {
+      description: 'Unauthorized',
+    },
   },
 });
