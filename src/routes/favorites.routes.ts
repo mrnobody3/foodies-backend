@@ -6,9 +6,12 @@ import { FavoriteParamsSchema } from '../schemas/favorites.schema.ts';
 import {
   addFavorite,
   removeFavorite,
+  getFavorites,
 } from '../controllers/favorites.controller.ts';
 
 const favoritesRouter = Router();
+
+favoritesRouter.get('/favorites', authenticate, getFavorites);
 
 favoritesRouter.post(
   '/:recipeId/favorites',

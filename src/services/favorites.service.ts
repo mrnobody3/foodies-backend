@@ -34,3 +34,52 @@ export const removeFavorite = async (userId: string, recipeId: string) => {
     where: { userId, recipeId },
   });
 };
+
+export const listFavorites = async (
+  userId: string,
+  page: number,
+  limit: number,
+) => {
+  const where = { userId };
+
+  const [total, favorites] = await prisma.$transaction([
+    prisma.favorite.count({ where }),
+
+    prisma.favorite.findMany({
+      where,
+      skip: (page - 1) * limit,
+      take: limit,
+
+      orderBy: [{ createdAt: 'desc' }, { recipeId: 'asc' }],
+
+      select: {
+        recipe: {
+          select: {
+            id: true,
+            title: true,
+            description: true,
+            thumb: true,
+            owner: {
+              select: {
+                id: true,
+                name: true,
+                avatar: true,
+              },
+            },
+          },
+        },
+      },
+    }),
+  ]);
+
+  return {
+    total,
+    page,
+    limit,
+    totalPages: Math.ceil(total / limit),
+    data: favorites.map(({ recipe }) => ({
+      ...recipe,
+      isFavorite: true,
+    })),
+  };
+};

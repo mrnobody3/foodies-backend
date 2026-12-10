@@ -33,3 +33,25 @@ export const removeFavorite = async (req: Request, res: Response) => {
 
   res.status(204).end();
 };
+
+export const getFavorites = async (req: Request, res: Response) => {
+  if (!req.user) {
+    throw new HttpError(401, 'Not authorized');
+  }
+
+  const result = FavoritesQuerySchema.safeParse(req.query);
+
+  if (!result.success) {
+    throw new HttpError(400, 'Invalid pagination parameters');
+  }
+
+  const { page, limit } = result.data;
+
+  const favorites = await favoritesService.listFavorites(
+    req.user.id,
+    page,
+    limit,
+  );
+
+  res.status(200).json(favorites);
+};
