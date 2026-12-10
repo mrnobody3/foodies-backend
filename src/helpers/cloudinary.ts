@@ -1,5 +1,5 @@
-import { v2 as cloudinary, type UploadApiResponse } from "cloudinary";
-import { env } from "../config/env.ts";
+import { v2 as cloudinary, type UploadApiResponse } from 'cloudinary';
+import { env } from '../config/env.ts';
 
 cloudinary.config({
   cloud_name: env.CLOUDINARY_CLOUD_NAME,
@@ -9,12 +9,11 @@ cloudinary.config({
 });
 
 export const CLOUDINARY_FOLDERS = {
-  recipes: "foodies/recipes",
-  avatars: "foodies/avatars",
+  recipes: 'foodies/recipes',
+  avatars: 'foodies/avatars',
 } as const;
 
 export interface UploadedImage {
-
   url: string;
   publicId: string;
 }
@@ -27,14 +26,18 @@ export const uploadImage = (
     const stream = cloudinary.uploader.upload_stream(
       {
         folder,
-        resource_type: "image",
+        resource_type: 'image',
         transformation: [
-          { width: 1200, crop: "limit", fetch_format: "auto", quality: "auto" },
+          { width: 1200, crop: 'limit', fetch_format: 'auto', quality: 'auto' },
         ],
       },
       (error, result?: UploadApiResponse) => {
         if (error || !result) {
-          reject(error ?? new Error("Cloudinary upload failed"));
+          reject(
+            new Error(error?.message ?? 'Cloudinary upload failed', {
+              cause: error,
+            }),
+          );
           return;
         }
         resolve({ url: result.secure_url, publicId: result.public_id });
@@ -43,10 +46,9 @@ export const uploadImage = (
     stream.end(buffer);
   });
 
-
 export const deleteImage = async (publicId: string): Promise<void> => {
   try {
-    await cloudinary.uploader.destroy(publicId, { resource_type: "image" });
+    await cloudinary.uploader.destroy(publicId, { resource_type: 'image' });
   } catch (error) {
     console.warn(`Failed to delete Cloudinary image ${publicId}`, error);
   }
