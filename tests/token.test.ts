@@ -2,7 +2,11 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import jwt from 'jsonwebtoken';
 
 import prisma from '../prisma/client.ts';
-import { createTokens, verifyToken } from '../src/services/auth.service.ts';
+import {
+  createTokens,
+  hashToken,
+  verifyToken,
+} from '../src/services/auth.service.ts';
 import { generateId } from '../src/helpers/generateId.ts';
 import { env } from '../src/config/env.ts';
 
@@ -38,7 +42,7 @@ describe('createTokens', () => {
     const { refreshToken } = await createTokens(userId);
 
     const saved = await prisma.refreshToken.findUnique({
-      where: { token: refreshToken },
+      where: { token: hashToken(refreshToken) },
     });
     expect(saved).not.toBeNull();
     expect(saved?.userId).toBe(userId);
@@ -51,10 +55,14 @@ describe('createTokens', () => {
     expect(newToken).not.toBe(oldToken);
     expect(await prisma.refreshToken.count({ where: { userId } })).toBe(1);
     expect(
-      await prisma.refreshToken.findUnique({ where: { token: oldToken } }),
+      await prisma.refreshToken.findUnique({
+        where: { token: hashToken(oldToken) },
+      }),
     ).toBeNull();
     expect(
-      await prisma.refreshToken.findUnique({ where: { token: newToken } }),
+      await prisma.refreshToken.findUnique({
+        where: { token: hashToken(newToken) },
+      }),
     ).not.toBeNull();
   });
 

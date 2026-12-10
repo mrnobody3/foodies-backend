@@ -16,12 +16,24 @@ import {
 } from '../schemas/auth.schema.ts';
 
 const authRouter = Router();
-// authRouter.use(strictLimiter)
 
-// Rate limit only login, to throttle password brute-force attempts.
-authRouter.post('/register', validateBody(RegisterSchema), register);
+// Rate limit the unauthenticated, credential-accepting endpoints: login
+// (password brute force), register (bcrypt CPU cost + email enumeration via
+// 409) and refresh (token abuse). /logout and /me already require a valid
+// access token, so they are left unthrottled.
+authRouter.post(
+  '/register',
+  strictLimiter,
+  validateBody(RegisterSchema),
+  register,
+);
 authRouter.post('/login', strictLimiter, validateBody(LoginSchema), login);
-authRouter.post('/refresh', validateBody(RefreshSchema), refresh);
+authRouter.post(
+  '/refresh',
+  strictLimiter,
+  validateBody(RefreshSchema),
+  refresh,
+);
 authRouter.post('/logout', authenticate, logout);
 authRouter.get('/me', authenticate, getMe);
 

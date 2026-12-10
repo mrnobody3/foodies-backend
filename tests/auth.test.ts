@@ -5,6 +5,7 @@ import bcrypt from 'bcrypt';
 import app from '../app.ts';
 import prisma from '../prisma/client.ts';
 import { generateId } from '../src/helpers/generateId.ts';
+import { hashToken } from '../src/services/auth.service.ts';
 
 enum ERoutes {
   REGISTER = '/api/auth/register',
@@ -62,9 +63,9 @@ describe('Auth API', () => {
       expect(user.id).toBe(body.user.id);
       expect(await bcrypt.compare(testUser.password, user.password)).toBe(true);
 
-      // The refresh token is persisted in the refresh_tokens table.
+      // The refresh token is persisted (hashed) in the refresh_tokens table.
       const storedToken = await prisma.refreshToken.findUnique({
-        where: { token: body.refreshToken },
+        where: { token: hashToken(body.refreshToken) },
       });
       expect(storedToken).not.toBeNull();
       expect(storedToken?.userId).toBe(body.user.id);
@@ -87,10 +88,42 @@ describe('Auth API', () => {
       expect(response.status).toBe(400);
       expect(response.body).toHaveProperty('message');
     });
+
+    it('should reject a password longer than 72 bytes', async () => {
+      const response = await request(app)
+        .post(ERoutes.REGISTER)
+        .send({ ...testUser, password: 'a'.repeat(73) });
+
+      expect(response.status).toBe(400);
+      expect(response.body).toHaveProperty('message');
+    });
+
+    it('should normalize email casing/whitespace and block case-variant duplicates', async () => {
+      const first = await request(app)
+        .post(ERoutes.REGISTER)
+        .send({ ...testUser, email: '  John@Mail.com ' });
+      const body = first.body as AuthBody;
+
+      expect(first.status).toBe(201);
+      expect(body.user.email).toBe('john@mail.com');
+
+      const duplicate = await request(app)
+        .post(ERoutes.REGISTER)
+        .send({ ...testUser, email: 'john@mail.com' });
+      expect(duplicate.status).toBe(409);
+    });
   });
 
   describe(`POST ${ERoutes.LOGIN}`, () => {
     beforeEach(createTestUser);
+
+    it('should log in regardless of email casing', async () => {
+      const response = await request(app)
+        .post(ERoutes.LOGIN)
+        .send({ email: 'TEST@GMAIL.COM', password: testUser.password });
+
+      expect(response.status).toBe(200);
+    });
 
     it('should return tokens for valid credentials', async () => {
       const response = await request(app).post(ERoutes.LOGIN).send({
@@ -143,12 +176,12 @@ describe('Auth API', () => {
       // The new refresh token is stored and the old one is gone.
       expect(
         await prisma.refreshToken.findUnique({
-          where: { token: body.refreshToken },
+          where: { token: hashToken(body.refreshToken) },
         }),
       ).not.toBeNull();
       expect(
         await prisma.refreshToken.findUnique({
-          where: { token: registered.refreshToken },
+          where: { token: hashToken(registered.refreshToken) },
         }),
       ).toBeNull();
     });
@@ -176,6 +209,30 @@ describe('Auth API', () => {
         .send({ refreshToken: 'not-a-real-token' });
 
       expect(response.status).toBe(401);
+    });
+
+    it('allows only one of two concurrent refreshes with the same token', async () => {
+      const registered = (
+        await request(app).post(ERoutes.REGISTER).send(testUser)
+      ).body as AuthBody;
+
+      const [a, b] = await Promise.all([
+        request(app)
+          .post(ERoutes.REFRESH)
+          .send({ refreshToken: registered.refreshToken }),
+        request(app)
+          .post(ERoutes.REFRESH)
+          .send({ refreshToken: registered.refreshToken }),
+      ]);
+
+      // Exactly one wins the race; the other sees the token already consumed.
+      expect([a.status, b.status].sort()).toEqual([200, 401]);
+
+      // The user is left with exactly one valid refresh token.
+      const count = await prisma.refreshToken.count({
+        where: { userId: registered.user.id },
+      });
+      expect(count).toBe(1);
     });
   });
 

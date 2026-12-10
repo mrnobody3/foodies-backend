@@ -1,10 +1,16 @@
 import bcrypt from 'bcrypt';
+import jwt from 'jsonwebtoken';
 import type { Request, Response } from 'express';
 
 import prisma from '../../prisma/client.ts';
 import { HttpError } from '../helpers/HttpError.ts';
 import { generateId } from '../helpers/generateId.ts';
-import { createTokens, verifyToken } from '../services/auth.service.ts';
+import {
+  createTokens,
+  rotateTokens,
+  verifyToken,
+  type TokenPayload,
+} from '../services/auth.service.ts';
 import type {
   RegisterBody,
   LoginBody,
@@ -80,21 +86,22 @@ export const refresh = async (
 ) => {
   const { refreshToken } = req.body;
 
+  let payload: TokenPayload;
   try {
-    verifyToken(refreshToken, 'refresh');
-  } catch {
-    throw new HttpError(401, 'Invalid or expired refresh token');
+    payload = verifyToken(refreshToken, 'refresh');
+  } catch (error) {
+    if (error instanceof jwt.JsonWebTokenError) {
+      throw new HttpError(401, 'Invalid or expired refresh token');
+    }
+    throw error;
   }
 
-  const storedToken = await prisma.refreshToken.findUnique({
-    where: { token: refreshToken },
-  });
+  // Atomically consume the presented token; null means it was already used.
+  const tokens = await rotateTokens(refreshToken, payload.id);
 
-  if (!storedToken) {
+  if (!tokens) {
     throw new HttpError(401, 'Invalid or expired refresh token');
   }
-
-  const tokens = await createTokens(storedToken.userId);
 
   res.status(200).json(tokens);
 };

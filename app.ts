@@ -19,6 +19,10 @@ const corsOrigin =
 
 const app = express();
 
+// Required for correct req.ip (and rate limiting) behind a reverse proxy.
+// Configure TRUST_PROXY to match the deployment (e.g. 1 hop on Render/Nginx).
+app.set('trust proxy', env.TRUST_PROXY);
+
 // 1. Logging & CORS
 app.use(morgan(env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 app.use(cors({ origin: corsOrigin }));

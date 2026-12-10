@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import jwt from 'jsonwebtoken';
 
 import prisma from '../../prisma/client.ts';
@@ -11,6 +11,10 @@ export interface TokenPayload extends jwt.JwtPayload {
   id: string;
   type: TokenType;
 }
+
+// Thrown inside the rotation transaction to roll it back when the presented
+// refresh token has already been consumed (lost a concurrent race, or unknown).
+class RefreshTokenConsumedError extends Error {}
 
 const getSecret = (): string => {
   if (!env.JWT_SECRET) {
@@ -32,28 +36,77 @@ const signToken = (id: string, type: TokenType): string =>
     jwtid: randomUUID(),
   });
 
+const buildTokens = (userId: string) => ({
+  accessToken: signToken(userId, 'access'),
+  refreshToken: signToken(userId, 'refresh'),
+});
+
 /**
- * Creates a short-lived access token and a long-lived refresh token for the
- * given user. The refresh token is persisted in the `refresh_tokens` table,
- * replacing any previous one for that user (single active session).
+ * Hashes a refresh token for storage. Refresh tokens are high-entropy, so a
+ * fast SHA-256 is sufficient; storing only the hash means a leaked database
+ * (backup, read-only SQLi) cannot be used to mint valid sessions.
+ */
+export const hashToken = (token: string): string =>
+  createHash('sha256').update(token).digest('hex');
+
+const refreshTokenData = (userId: string, refreshToken: string) => ({
+  id: generateId(),
+  userId,
+  token: hashToken(refreshToken),
+  expiresAt: new Date(Date.now() + env.JWT_REFRESH_EXPIRES_IN * 1000),
+});
+
+/**
+ * Issues a fresh token pair for a user, replacing any existing refresh token
+ * (single active session). Used on register and login.
  */
 export const createTokens = async (userId: string) => {
-  const accessToken = signToken(userId, 'access');
-  const refreshToken = signToken(userId, 'refresh');
+  const tokens = buildTokens(userId);
 
   await prisma.$transaction([
     prisma.refreshToken.deleteMany({ where: { userId } }),
     prisma.refreshToken.create({
-      data: {
-        id: generateId(),
-        userId,
-        token: refreshToken,
-        expiresAt: new Date(Date.now() + env.JWT_REFRESH_EXPIRES_IN * 1000),
-      },
+      data: refreshTokenData(userId, tokens.refreshToken),
     }),
   ]);
 
-  return { accessToken, refreshToken };
+  return tokens;
+};
+
+/**
+ * Atomically consumes the presented refresh token and issues a new pair.
+ * The delete + create run in a single transaction and the token must still
+ * exist exactly once, so two concurrent refreshes with the same token can
+ * never both succeed. Returns null when the token was already consumed.
+ */
+export const rotateTokens = async (
+  currentRefreshToken: string,
+  userId: string,
+) => {
+  const tokens = buildTokens(userId);
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      const { count } = await tx.refreshToken.deleteMany({
+        where: { token: hashToken(currentRefreshToken) },
+      });
+
+      if (count !== 1) {
+        throw new RefreshTokenConsumedError();
+      }
+
+      await tx.refreshToken.create({
+        data: refreshTokenData(userId, tokens.refreshToken),
+      });
+    });
+  } catch (error) {
+    if (error instanceof RefreshTokenConsumedError) {
+      return null;
+    }
+    throw error;
+  }
+
+  return tokens;
 };
 
 /**

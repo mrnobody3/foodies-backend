@@ -1,20 +1,34 @@
 import { z } from 'zod';
 import { registry } from '../openapi.ts';
 
+// Normalize email so casing/whitespace can't create duplicate accounts or
+// break login (e.g. "John@Mail.com " and "john@mail.com" are the same user).
+const emailField = z.string().trim().toLowerCase().pipe(z.email());
+
+// bcrypt only hashes the first 72 bytes, so cap the password at 72 bytes
+// (UTF-8 length, not character count). Otherwise two passwords sharing the
+// same 72-byte prefix would be treated as identical.
+const passwordField = z
+  .string()
+  .min(6)
+  .refine((value) => Buffer.byteLength(value, 'utf8') <= 72, {
+    message: 'Password must not exceed 72 bytes',
+  });
+
 export const RegisterSchema = registry.register(
   'Register',
   z.object({
     name: z.string().min(2).max(100),
-    email: z.email(),
-    password: z.string().min(6).max(100),
+    email: emailField,
+    password: passwordField,
   }),
 );
 
 export const LoginSchema = registry.register(
   'Login',
   z.object({
-    email: z.email(),
-    password: z.string().min(6).max(100),
+    email: emailField,
+    password: passwordField,
   }),
 );
 
@@ -47,6 +61,7 @@ registry.registerPath({
     201: { description: 'User registered successfully' },
     400: { description: 'Validation error' },
     409: { description: 'Email already in use' },
+    429: { description: 'Too many requests' },
   },
 });
 
@@ -90,6 +105,7 @@ registry.registerPath({
     200: { description: 'Tokens refreshed successfully' },
     400: { description: 'Validation error' },
     401: { description: 'Invalid or expired refresh token' },
+    429: { description: 'Too many requests' },
   },
 });
 

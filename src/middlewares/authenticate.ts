@@ -1,4 +1,5 @@
 import type { Request, Response, NextFunction } from 'express';
+import jwt from 'jsonwebtoken';
 
 import { HttpError } from '../helpers/HttpError.ts';
 import { verifyToken, type TokenPayload } from '../services/auth.service.ts';
@@ -24,10 +25,17 @@ const authenticate = (req: Request, _res: Response, next: NextFunction) => {
 
   try {
     req.user = verifyToken(token, 'access');
-    next();
-  } catch {
-    return next(new HttpError(401, 'Not authorized'));
+  } catch (error) {
+    // Only an invalid/expired token is a 401; anything else (e.g. a
+    // misconfigured secret) is a real server error and must not be disguised
+    // as a bad client token.
+    if (error instanceof jwt.JsonWebTokenError) {
+      return next(new HttpError(401, 'Not authorized'));
+    }
+    return next(error);
   }
+
+  next();
 };
 
 export default authenticate;
