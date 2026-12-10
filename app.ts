@@ -41,30 +41,39 @@ app.use(notFound);
 // 5. Global error handler
 app.use(errorHandler);
 
-const server = app.listen(env.PORT, () => {
-  console.log(
-    `Server is running on http://localhost:${env.PORT} (${env.NODE_ENV})`,
-  );
-
-  checkDatabaseConnection()
-    .then(() => console.log('Database connection: OK'))
-    .catch((error: unknown) =>
-      console.error('Database connection: FAILED. Check DATABASE_URL.', error),
+// Only start the HTTP server outside of tests; test runners import `app`
+// directly (via supertest) and manage the database connection themselves.
+if (env.NODE_ENV !== 'test') {
+  const server = app.listen(env.PORT, () => {
+    console.log(
+      `Server is running on http://localhost:${env.PORT} (${env.NODE_ENV})`,
     );
-});
 
-const shutdown = async () => {
-  server.close();
-  await prisma.$disconnect();
-  process.exit(0);
-};
-
-const handleSignal = () => {
-  shutdown().catch((error: unknown) => {
-    console.error('Error during shutdown', error);
-    process.exit(1);
+    checkDatabaseConnection()
+      .then(() => console.log('Database connection: OK'))
+      .catch((error: unknown) =>
+        console.error(
+          'Database connection: FAILED. Check DATABASE_URL.',
+          error,
+        ),
+      );
   });
-};
 
-process.on('SIGINT', handleSignal);
-process.on('SIGTERM', handleSignal);
+  const shutdown = async () => {
+    server.close();
+    await prisma.$disconnect();
+    process.exit(0);
+  };
+
+  const handleSignal = () => {
+    shutdown().catch((error: unknown) => {
+      console.error('Error during shutdown', error);
+      process.exit(1);
+    });
+  };
+
+  process.on('SIGINT', handleSignal);
+  process.on('SIGTERM', handleSignal);
+}
+
+export default app;
