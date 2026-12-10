@@ -1,7 +1,7 @@
 import prisma from '../../prisma/client.ts';
 
 /**
- * Removes all rows that depend on users (and the users themselves) so each
+ * Removes all rows (users, recipes and the reference tables they use) so each
  * test starts from a clean slate. Tables are deleted in FK-safe order.
  */
 export async function cleanDatabase() {
@@ -12,4 +12,7 @@ export async function cleanDatabase() {
   await prisma.recipe.deleteMany();
   await prisma.refreshToken.deleteMany();
   await prisma.user.deleteMany();
+  await prisma.ingredient.deleteMany();
+  await prisma.category.deleteMany();
+  await prisma.area.deleteMany();
 }
