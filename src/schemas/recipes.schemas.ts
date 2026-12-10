@@ -17,4 +17,9 @@ export const recipeFiltersQuerySchema = z.object({
   area: optionalObjectId,
 });
 
+export const recipeIdParamsSchema = z.object({
+  id: objectId,
+});
+
 export type RecipeFiltersQuery = z.infer<typeof recipeFiltersQuerySchema>;
+export type RecipeIdParams = z.infer<typeof recipeIdParamsSchema>;
