@@ -44,6 +44,7 @@ describe('createTokens', () => {
     const saved = await prisma.refreshToken.findUnique({
       where: { token: hashToken(refreshToken) },
     });
+
     expect(saved).not.toBeNull();
     expect(saved?.userId).toBe(userId);
   });
@@ -53,12 +54,15 @@ describe('createTokens', () => {
     const { refreshToken: newToken } = await createTokens(userId);
 
     expect(newToken).not.toBe(oldToken);
+
     expect(await prisma.refreshToken.count({ where: { userId } })).toBe(1);
+
     expect(
       await prisma.refreshToken.findUnique({
         where: { token: hashToken(oldToken) },
       }),
     ).toBeNull();
+
     expect(
       await prisma.refreshToken.findUnique({
         where: { token: hashToken(newToken) },
@@ -74,18 +78,25 @@ describe('createTokens', () => {
 describe('verifyToken', () => {
   it('verifies a token of the expected type and returns its payload', () => {
     const id = generateId();
-    const token = jwt.sign({ id, type: 'access' }, env.JWT_SECRET);
+
+    const token = jwt.sign({ id, type: 'access' }, env.JWT_SECRET, {
+      expiresIn: env.JWT_ACCESS_EXPIRES_IN,
+    });
 
     const payload = verifyToken(token, 'access');
+
     expect(payload.id).toBe(id);
     expect(payload.type).toBe('access');
+    expect(typeof payload.exp).toBe('number');
   });
 
   it('throws when the token type does not match', () => {
     const token = jwt.sign(
       { id: generateId(), type: 'refresh' },
       env.JWT_SECRET,
+      { expiresIn: env.JWT_REFRESH_EXPIRES_IN },
     );
+
     expect(() => verifyToken(token, 'access')).toThrow();
   });
 
@@ -97,7 +108,39 @@ describe('verifyToken', () => {
     const token = jwt.sign(
       { id: generateId(), type: 'access' },
       'other-secret',
+      { expiresIn: env.JWT_ACCESS_EXPIRES_IN },
     );
+
     expect(() => verifyToken(token, 'access')).toThrow();
   });
+
+  it('rejects an expired token', () => {
+    const token = jwt.sign(
+      { id: generateId(), type: 'access' },
+      env.JWT_SECRET,
+      { expiresIn: -1 },
+    );
+
+    expect(() => verifyToken(token, 'access')).toThrow(jwt.TokenExpiredError);
+  });
+
+  it('rejects a token without expiration', () => {
+    const token = jwt.sign(
+      { id: generateId(), type: 'access' },
+      env.JWT_SECRET,
+    );
+
+    expect(() => verifyToken(token, 'access')).toThrow(jwt.JsonWebTokenError);
+  });
+
+  it.each([undefined, null, 123, '', '   '])(
+    'rejects an invalid user id: %s',
+    (id) => {
+      const token = jwt.sign({ id, type: 'access' }, env.JWT_SECRET, {
+        expiresIn: env.JWT_ACCESS_EXPIRES_IN,
+      });
+
+      expect(() => verifyToken(token, 'access')).toThrow(jwt.JsonWebTokenError);
+    },
+  );
 });
