@@ -1,0 +1,39 @@
+import type { Request, Response } from 'express';
+
+import { HttpError } from '../helpers/HttpError.ts';
+import * as favoritesService from '../services/favorites.service.ts';
+
+type FavoriteParams = {
+  recipeId: string;
+};
+
+export const addFavorite = async (
+  req: Request<FavoriteParams>,
+  res: Response,
+) => {
+  if (!req.user) {
+    throw new HttpError(401, 'Not authorized');
+  }
+
+  const { recipeId } = req.params;
+
+  const result = await favoritesService.addFavorite(req.user.id, recipeId);
+
+  res.status(result.created ? 201 : 200).json({
+    recipeId: result.recipeId,
+    isFavorite: result.isFavorite,
+  });
+};
+
+export const removeFavorite = async (
+  req: Request<FavoriteParams>,
+  res: Response,
+) => {
+  if (!req.user) {
+    throw new HttpError(401, 'Not authorized');
+  }
+
+  await favoritesService.removeFavorite(req.user.id, req.params.recipeId);
+
+  res.status(204).end();
+};
