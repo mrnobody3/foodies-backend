@@ -1,5 +1,6 @@
 import prisma from '../../prisma/client.ts';
 import { HttpError } from '../helpers/HttpError.ts';
+import { paginate, toSkipTake } from '../helpers/pagination.ts';
 
 const ensureRecipeExists = async (recipeId: string) => {
   const recipe = await prisma.recipe.findUnique({
@@ -42,44 +43,44 @@ export const listFavorites = async (
 ) => {
   const where = { userId };
 
-  const [total, favorites] = await prisma.$transaction([
-    prisma.favorite.count({ where }),
+  const [total, favorites] = await prisma.$transaction(
+    [
+      prisma.favorite.count({ where }),
 
-    prisma.favorite.findMany({
-      where,
-      skip: (page - 1) * limit,
-      take: limit,
+      prisma.favorite.findMany({
+        where,
+        ...toSkipTake({ page, limit }),
 
-      orderBy: [{ createdAt: 'desc' }, { recipeId: 'asc' }],
+        orderBy: [{ createdAt: 'desc' }, { recipeId: 'asc' }],
 
-      select: {
-        recipe: {
-          select: {
-            id: true,
-            title: true,
-            description: true,
-            thumb: true,
-            owner: {
-              select: {
-                id: true,
-                name: true,
-                avatar: true,
+        select: {
+          recipe: {
+            select: {
+              id: true,
+              title: true,
+              description: true,
+              thumb: true,
+              owner: {
+                select: {
+                  id: true,
+                  name: true,
+                  avatar: true,
+                },
               },
             },
           },
         },
-      },
-    }),
-  ]);
+      }),
+    ],
+    {
+      isolationLevel: 'RepeatableRead',
+    },
+  );
 
-  return {
-    total,
-    page,
-    limit,
-    totalPages: Math.ceil(total / limit),
-    data: favorites.map(({ recipe }) => ({
-      ...recipe,
-      isFavorite: true,
-    })),
-  };
+  const data = favorites.map(({ recipe }) => ({
+    ...recipe,
+    isFavorite: true,
+  }));
+
+  return paginate(data, total, { page, limit });
 };
