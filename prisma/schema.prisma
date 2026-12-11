@@ -20,17 +20,30 @@ model User {
   email     String   @unique
   password  String
   avatar    String?
-  token     String?
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
 
-  recipes      Recipe[]
-  favorites    Favorite[]
-  testimonials Testimonial[]
-  following    Follower[]    @relation("UserFollowing")
-  followers    Follower[]    @relation("UserFollowers")
+  recipes       Recipe[]
+  favorites     Favorite[]
+  testimonials  Testimonial[]
+  following     Follower[]     @relation("UserFollowing")
+  followers     Follower[]     @relation("UserFollowers")
+  refreshTokens RefreshToken[]
 
   @@map("users")
+}
+
+model RefreshToken {
+  id        String   @id @db.VarChar(24)
+  userId    String   @db.VarChar(24)
+  token     String   @unique
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  expiresAt DateTime @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_tokens")
 }
 
 model Category {
@@ -69,6 +82,7 @@ model Recipe {
   description  String
   instructions String
   thumb        String?
+  thumbId      String?
   /// Cooking time in minutes
   time         Int
   ownerId      String   @db.VarChar(24)
