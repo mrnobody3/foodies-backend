@@ -5,9 +5,10 @@ const objectId = z
   .trim()
   .regex(/^[a-f\d]{24}$/i, 'Must be a 24-character hex id');
 
-// An empty value (?category=) means "no filter"
+// An empty or whitespace-only value (?category=, ?category=%20) means "no filter"
 const optionalObjectId = z.preprocess(
-  (value) => (value === '' ? undefined : value),
+  (value) =>
+    typeof value === 'string' && value.trim() === '' ? undefined : value,
   objectId.optional(),
 );
 
