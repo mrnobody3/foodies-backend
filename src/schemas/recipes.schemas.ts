@@ -24,3 +24,10 @@ export const recipeIdParamsSchema = z.object({
 
 export type RecipeFiltersQuery = z.infer<typeof recipeFiltersQuerySchema>;
 export type RecipeIdParams = z.infer<typeof recipeIdParamsSchema>;
+
+// GET /recipes/popular?limit=4 (1..12, default 4 as in the design)
+export const popularRecipesQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(12).default(4),
+});
+
+export type PopularRecipesQuery = z.infer<typeof popularRecipesQuerySchema>;

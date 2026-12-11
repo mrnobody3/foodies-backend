@@ -1,7 +1,12 @@
 import type { Request, Response } from 'express';
 import { HttpError } from '../helpers/HttpError.ts';
-import { getRecipeById, listRecipes } from '../services/recipes.service.ts';
+import {
+  getPopularRecipes,
+  getRecipeById,
+  listRecipes,
+} from '../services/recipes.service.ts';
 import type {
+  PopularRecipesQuery,
   RecipeFiltersQuery,
   RecipeIdParams,
 } from '../schemas/recipes.schemas.ts';
@@ -9,6 +14,13 @@ import type {
 export const getRecipes = async (_req: Request, res: Response) => {
   const filters = res.locals.query as RecipeFiltersQuery;
   const result = await listRecipes(filters);
+
+  res.status(200).json(result);
+};
+
+export const getPopular = async (_req: Request, res: Response) => {
+  const { limit } = res.locals.query as PopularRecipesQuery;
+  const result = await getPopularRecipes(limit);
 
   res.status(200).json(result);
 };
