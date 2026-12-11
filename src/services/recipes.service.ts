@@ -1,5 +1,5 @@
 import prisma from '../../prisma/client.ts';
-import type { Prisma } from '../../generated/prisma/client.ts';
+import { Prisma } from '../../generated/prisma/client.ts';
 import type { RecipeFiltersQuery } from '../schemas/recipes.schemas.ts';
 
 // Fields of a recipe card in lists
@@ -44,15 +44,20 @@ export const listRecipes = async ({
     }),
   };
 
-  const [total, data] = await Promise.all([
-    prisma.recipe.count({ where }),
-    prisma.recipe.findMany({
-      where,
-      select: recipeCardSelect,
-      // Stable order: by title, then by id for equal titles
-      orderBy: [{ title: 'asc' }, { id: 'asc' }],
-    }),
-  ]);
+  // One transaction with a single snapshot, so total always matches data
+  // even if recipes are added or deleted between the two queries
+  const [total, data] = await prisma.$transaction(
+    [
+      prisma.recipe.count({ where }),
+      prisma.recipe.findMany({
+        where,
+        select: recipeCardSelect,
+        // Stable order: by title, then by id for equal titles
+        orderBy: [{ title: 'asc' }, { id: 'asc' }],
+      }),
+    ],
+    { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+  );
 
   return { total, data };
 };
