@@ -23,3 +23,7 @@ dist/
 /generated/prisma
 *.db
 *.db-journal
+
+# Local scratch / raw source data (seed CSVs live in prisma/seed-data/)
+temp/
+__MACOSX/
