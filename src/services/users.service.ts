@@ -1,5 +1,5 @@
 import prisma from '../../prisma/client.ts';
-import type { Prisma } from '../../generated/prisma/client.ts';
+import { Prisma } from '../../generated/prisma/client.ts';
 import { HttpError } from '../helpers/HttpError.ts';
 import { paginate, toSkipTake } from '../helpers/pagination.ts';
 import type { PaginationQuery } from '../schemas/pagination.schemas.ts';
@@ -27,16 +27,20 @@ export const listUserRecipes = async (
 
   const where = { ownerId: userId } satisfies Prisma.RecipeWhereInput;
 
-  const [total, data] = await Promise.all([
-    prisma.recipe.count({ where }),
-    prisma.recipe.findMany({
-      where,
-      select: userRecipeSelect,
-      // Stable order: newest first, id breaks ties
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      ...toSkipTake(pagination),
-    }),
-  ]);
+  // One snapshot (as in listRecipes), so total always matches data
+  const [total, data] = await prisma.$transaction(
+    [
+      prisma.recipe.count({ where }),
+      prisma.recipe.findMany({
+        where,
+        select: userRecipeSelect,
+        // Stable order: newest first, id breaks ties
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        ...toSkipTake(pagination),
+      }),
+    ],
+    { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+  );
 
   return paginate(data, total, pagination);
 };

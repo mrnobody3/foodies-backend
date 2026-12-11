@@ -1,0 +1,25 @@
+import { Router } from 'express';
+import {
+  getPopular,
+  getRecipe,
+  getRecipes,
+} from '../controllers/recipes.controller.ts';
+import { validate } from '../middlewares/validate.ts';
+import {
+  popularRecipesQuerySchema,
+  recipeFiltersQuerySchema,
+  recipeIdParamsSchema,
+} from '../schemas/recipes.schemas.ts';
+
+const recipesRouter = Router();
+
+recipesRouter.get('/', validate('query', recipeFiltersQuerySchema), getRecipes);
+// Must stay above /:id, otherwise "popular" is treated as a recipe id
+recipesRouter.get(
+  '/popular',
+  validate('query', popularRecipesQuerySchema),
+  getPopular,
+);
+recipesRouter.get('/:id', validate('params', recipeIdParamsSchema), getRecipe);
+
+export default recipesRouter;

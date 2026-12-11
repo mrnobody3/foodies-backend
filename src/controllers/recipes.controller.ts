@@ -1,0 +1,37 @@
+import type { Request, Response } from 'express';
+import { HttpError } from '../helpers/HttpError.ts';
+import {
+  getPopularRecipes,
+  getRecipeById,
+  listRecipes,
+} from '../services/recipes.service.ts';
+import type {
+  PopularRecipesQuery,
+  RecipeFiltersQuery,
+  RecipeIdParams,
+} from '../schemas/recipes.schemas.ts';
+
+export const getRecipes = async (_req: Request, res: Response) => {
+  const filters = res.locals.query as RecipeFiltersQuery;
+  const result = await listRecipes(filters);
+
+  res.status(200).json(result);
+};
+
+export const getPopular = async (_req: Request, res: Response) => {
+  const { limit } = res.locals.query as PopularRecipesQuery;
+  const result = await getPopularRecipes(limit);
+
+  res.status(200).json(result);
+};
+
+export const getRecipe = async (_req: Request, res: Response) => {
+  const { id } = res.locals.params as RecipeIdParams;
+  const recipe = await getRecipeById(id);
+
+  if (!recipe) {
+    throw new HttpError(404, 'Recipe not found');
+  }
+
+  res.status(200).json(recipe);
+};
