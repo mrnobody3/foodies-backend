@@ -8,7 +8,7 @@ import {
 } from '../controllers/auth.controller.ts';
 import { validateBody } from '../middlewares/validateBody.ts';
 import authenticate from '../middlewares/authenticate.ts';
-import { strictLimiter } from '../middlewares/rateLimit.ts';
+import { strictLimiter, refreshLimiter } from '../middlewares/rateLimit.ts';
 import {
   RegisterSchema,
   LoginSchema,
@@ -18,9 +18,10 @@ import {
 const authRouter = Router();
 
 // Rate limit the unauthenticated, credential-accepting endpoints: login
-// (password brute force), register (bcrypt CPU cost + email enumeration via
-// 409) and refresh (token abuse). /logout and /me already require a valid
-// access token, so they are left unthrottled.
+// (password brute force) and register (bcrypt CPU cost + email enumeration via
+// 409) share the strict limit. Refresh (token abuse) gets its own, softer limit
+// because the client calls it on every page load. /logout and /me already
+// require a valid access token, so they are left unthrottled.
 authRouter.post(
   '/register',
   strictLimiter,
@@ -30,7 +31,7 @@ authRouter.post(
 authRouter.post('/login', strictLimiter, validateBody(LoginSchema), login);
 authRouter.post(
   '/refresh',
-  strictLimiter,
+  refreshLimiter,
   validateBody(RefreshSchema),
   refresh,
 );
