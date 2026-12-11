@@ -11,6 +11,26 @@ const recipeCardSelect = {
   owner: { select: { id: true, name: true, avatar: true } },
 } satisfies Prisma.RecipeSelect;
 
+// Fields of the recipe page
+const recipeDetailsSelect = {
+  id: true,
+  title: true,
+  description: true,
+  instructions: true,
+  time: true,
+  thumb: true,
+  category: { select: { id: true, name: true } },
+  area: { select: { id: true, name: true } },
+  owner: { select: { id: true, name: true, avatar: true } },
+  ingredients: {
+    select: {
+      measure: true,
+      ingredient: { select: { id: true, name: true, img: true } },
+    },
+    orderBy: { ingredient: { name: 'asc' } },
+  },
+} satisfies Prisma.RecipeSelect;
+
 export const listRecipes = async ({
   category,
   ingredient,
@@ -40,4 +60,24 @@ export const listRecipes = async ({
   );
 
   return { total, data };
+};
+
+export const getRecipeById = async (id: string) => {
+  const recipe = await prisma.recipe.findUnique({
+    where: { id },
+    select: recipeDetailsSelect,
+  });
+
+  if (!recipe) return null;
+
+  // Flatten the join table: { measure, ingredient: {...} } -> { ...ingredient, measure }
+  const { ingredients, ...rest } = recipe;
+
+  return {
+    ...rest,
+    ingredients: ingredients.map(({ measure, ingredient }) => ({
+      ...ingredient,
+      measure,
+    })),
+  };
 };
