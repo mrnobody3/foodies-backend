@@ -81,3 +81,39 @@ export const getRecipeById = async (id: string) => {
     })),
   };
 };
+
+// Popular = added to favorites most often. If fewer recipes have likes than
+// the limit, the list is filled with the newest recipes (stable order, so the
+// response does not change between requests).
+export const getPopularRecipes = async (limit: number) => {
+  const top = await prisma.favorite.groupBy({
+    by: ['recipeId'],
+    _count: { recipeId: true },
+    orderBy: [{ _count: { recipeId: 'desc' } }, { recipeId: 'asc' }],
+    take: limit,
+  });
+  const topIds = top.map(({ recipeId }) => recipeId);
+
+  const popular =
+    topIds.length > 0
+      ? await prisma.recipe.findMany({
+          where: { id: { in: topIds } },
+          select: recipeCardSelect,
+        })
+      : [];
+  // findMany does not keep the order of "in", restore the popularity order
+  popular.sort((a, b) => topIds.indexOf(a.id) - topIds.indexOf(b.id));
+
+  const missing = limit - popular.length;
+  const fillers =
+    missing > 0
+      ? await prisma.recipe.findMany({
+          where: { id: { notIn: topIds } },
+          select: recipeCardSelect,
+          orderBy: [{ createdAt: 'desc' }, { title: 'asc' }, { id: 'asc' }],
+          take: missing,
+        })
+      : [];
+
+  return { data: [...popular, ...fillers] };
+};
