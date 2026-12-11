@@ -8,7 +8,7 @@ import {
 const objectId = z
   .string()
   .trim()
-  .regex(/^[a-f\d]{24}$/i, 'Must be a 24-character hex id');
+  .regex(/^[a-f\d]{24}$/, 'Must be a 24-character hex id');
 
 export const userIdParamsSchema = z.object({
   userId: objectId,
