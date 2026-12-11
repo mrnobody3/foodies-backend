@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { registry } from '../openapi.ts';
 
 const objectId = z
   .string()
@@ -31,3 +32,21 @@ export const popularRecipesQuerySchema = z.object({
 });
 
 export type PopularRecipesQuery = z.infer<typeof popularRecipesQuerySchema>;
+
+registry.registerPath({
+  method: 'delete',
+  path: '/api/recipes/{id}',
+  tags: ['Recipes'],
+  summary: 'Delete own recipe',
+  description:
+    'Deletes a recipe of the current user together with its ingredients list and favorites. Only the author can delete a recipe.',
+  security: [{ bearerAuth: [] }],
+  request: { params: recipeIdParamsSchema },
+  responses: {
+    204: { description: 'Recipe deleted' },
+    400: { description: 'Invalid recipe id' },
+    401: { description: 'Not authorized' },
+    403: { description: 'The recipe belongs to another user' },
+    404: { description: 'Recipe not found' },
+  },
+});

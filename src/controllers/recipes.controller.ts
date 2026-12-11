@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import { HttpError } from '../helpers/HttpError.ts';
 import {
+  deleteOwnRecipe,
   getPopularRecipes,
   getRecipeById,
   listRecipes,
@@ -34,4 +35,12 @@ export const getRecipe = async (_req: Request, res: Response) => {
   }
 
   res.status(200).json(recipe);
+};
+
+export const deleteRecipe = async (req: Request, res: Response) => {
+  const { id } = res.locals.params as RecipeIdParams;
+
+  await deleteOwnRecipe(id, req.user!.id);
+
+  res.status(204).end();
 };

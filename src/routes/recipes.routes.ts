@@ -1,9 +1,11 @@
 import { Router } from 'express';
 import {
+  deleteRecipe,
   getPopular,
   getRecipe,
   getRecipes,
 } from '../controllers/recipes.controller.ts';
+import authenticate from '../middlewares/authenticate.ts';
 import { validate } from '../middlewares/validate.ts';
 import {
   popularRecipesQuerySchema,
@@ -21,5 +23,11 @@ recipesRouter.get(
   getPopular,
 );
 recipesRouter.get('/:id', validate('params', recipeIdParamsSchema), getRecipe);
+recipesRouter.delete(
+  '/:id',
+  authenticate,
+  validate('params', recipeIdParamsSchema),
+  deleteRecipe,
+);
 
 export default recipesRouter;
