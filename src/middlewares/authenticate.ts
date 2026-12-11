@@ -1,6 +1,7 @@
 import type { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 
+import prisma from '../../prisma/client.ts';
 import { HttpError } from '../helpers/HttpError.ts';
 import { verifyToken, type TokenPayload } from '../services/auth.service.ts';
 
@@ -10,7 +11,11 @@ declare module 'express-serve-static-core' {
   }
 }
 
-const authenticate = (req: Request, _res: Response, next: NextFunction) => {
+const authenticate = async (
+  req: Request,
+  _res: Response,
+  next: NextFunction,
+) => {
   const authHeader = req.headers.authorization;
 
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -24,14 +29,23 @@ const authenticate = (req: Request, _res: Response, next: NextFunction) => {
   }
 
   try {
-    req.user = verifyToken(token, 'access');
+    const payload = verifyToken(token, 'access');
+
+    const user = await prisma.user.findUnique({
+      where: { id: payload.id },
+      select: { id: true },
+    });
+
+    if (!user) {
+      return next(new HttpError(401, 'Not authorized'));
+    }
+
+    req.user = payload;
   } catch (error) {
-    // Only an invalid/expired token is a 401; anything else (e.g. a
-    // misconfigured secret) is a real server error and must not be disguised
-    // as a bad client token.
     if (error instanceof jwt.JsonWebTokenError) {
       return next(new HttpError(401, 'Not authorized'));
     }
+
     return next(error);
   }
 

@@ -10,6 +10,7 @@ export type TokenType = 'access' | 'refresh';
 export interface TokenPayload extends jwt.JwtPayload {
   id: string;
   type: TokenType;
+  exp: number;
 }
 
 // Thrown inside the rotation transaction to roll it back when the presented
@@ -116,7 +117,14 @@ export const rotateTokens = async (
 export const verifyToken = (token: string, type: TokenType): TokenPayload => {
   const payload = jwt.verify(token, getSecret());
 
-  if (typeof payload === 'string' || payload.type !== type || !payload.id) {
+  if (
+    typeof payload === 'string' ||
+    payload.type !== type ||
+    typeof payload.id !== 'string' ||
+    !payload.id.trim() ||
+    typeof payload.exp !== 'number' ||
+    !Number.isFinite(payload.exp)
+  ) {
     throw new jwt.JsonWebTokenError('Invalid token');
   }
 
