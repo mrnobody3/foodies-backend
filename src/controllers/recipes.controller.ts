@@ -4,11 +4,13 @@ import {
   getPopularRecipes,
   getRecipeById,
   listRecipes,
+  createRecipe as createRecipeService,
 } from '../services/recipes.service.ts';
 import type {
   PopularRecipesQuery,
   RecipeFiltersQuery,
   RecipeIdParams,
+  CreateRecipeBody,
 } from '../schemas/recipes.schemas.ts';
 
 export const getRecipes = async (_req: Request, res: Response) => {
@@ -34,4 +36,11 @@ export const getRecipe = async (_req: Request, res: Response) => {
   }
 
   res.status(200).json(recipe);
+};
+
+export const createRecipe = async (req: Request, res: Response) => {
+  const body = res.locals.body as CreateRecipeBody;
+  const recipe = await createRecipeService(req.user!.id, body, req.file);
+
+  res.status(201).json(recipe);
 };

@@ -12,4 +12,7 @@ export async function cleanDatabase() {
   await prisma.recipe.deleteMany();
   await prisma.refreshToken.deleteMany();
   await prisma.user.deleteMany();
+  await prisma.ingredient.deleteMany();
+  await prisma.category.deleteMany();
+  await prisma.area.deleteMany();
 }
