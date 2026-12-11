@@ -57,12 +57,13 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'patch',
-  path: '/api/me/avatar',
+  path: '/api/users/{userId}/avatar',
   tags: ['Users'],
   summary: 'Update the current user avatar',
   description: 'Upload one JPEG, PNG or WebP image up to 5 MiB.',
   security: [{ bearerAuth: [] }],
   request: {
+    params: userIdParamsSchema,
     body: {
       required: true,
       content: {

@@ -58,6 +58,7 @@ describe('PATCH /api/users/:userId/avatar', () => {
       await prisma.user.findUnique({ where: { id: user.id } }),
     ).toMatchObject({
       avatar: 'https://example.com/new.png',
+      avatarId: 'foodies/avatars/new',
     });
     expect(
       await prisma.user.findUnique({ where: { id: other.id } }),
@@ -68,7 +69,8 @@ describe('PATCH /api/users/:userId/avatar', () => {
     expect(profile.body).toMatchObject({
       avatar: 'https://example.com/new.png',
     });
-    expect(profile.body).not.toHaveProperty('avatar');
+    expect(profile.body).not.toHaveProperty('avatarId');
+    expect(profile.body).not.toHaveProperty('password');
     expect(deleteImage).not.toHaveBeenCalled();
   });
 
@@ -78,6 +80,7 @@ describe('PATCH /api/users/:userId/avatar', () => {
       where: { id: user.id },
       data: {
         avatar: 'https://example.com/old.png',
+        avatarId: 'foodies/avatars/old',
       },
     });
     const response = await request(app)
@@ -91,7 +94,24 @@ describe('PATCH /api/users/:userId/avatar', () => {
       await prisma.user.findUnique({ where: { id: user.id } }),
     ).toMatchObject({
       avatar: 'https://example.com/new.png',
+      avatarId: 'foodies/avatars/new',
     });
+  });
+
+  it('does not delete an existing avatar with no known Cloudinary id', async () => {
+    const user = await createUser();
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { avatar: 'https://example.com/external.png' },
+    });
+
+    const response = await request(app)
+      .patch(avatarUrl(user.id))
+      .set(await authHeader(user.id))
+      .attach('avatar', await image(), 'avatar.png');
+
+    expect(response.status).toBe(200);
+    expect(deleteImage).not.toHaveBeenCalled();
   });
 
   it('keeps the final image and removes superseded images on concurrent updates', async () => {
@@ -101,6 +121,7 @@ describe('PATCH /api/users/:userId/avatar', () => {
       where: { id: user.id },
       data: {
         avatar: 'https://example.com/old.png',
+        avatarId: 'foodies/avatars/old',
       },
     });
     vi.mocked(uploadImage)
@@ -129,14 +150,18 @@ describe('PATCH /api/users/:userId/avatar', () => {
     const current = await prisma.user.findUniqueOrThrow({
       where: { id: user.id },
     });
-    const ids = ['foodies/avatars/first', 'foodies/avatars/second'];
-    expect(ids).toContain(current.avatar);
+    const images = [
+      { url: 'https://example.com/first.png', id: 'foodies/avatars/first' },
+      { url: 'https://example.com/second.png', id: 'foodies/avatars/second' },
+    ];
+    const currentImage = images.find(({ id }) => id === current.avatarId);
+    const supersededImage = images.find(({ id }) => id !== current.avatarId);
+    expect(currentImage).toBeDefined();
+    expect(current.avatar).toBe(currentImage?.url);
     expect(deleteImage).toHaveBeenCalledTimes(2);
     expect(deleteImage).toHaveBeenCalledWith('foodies/avatars/old');
-    expect(deleteImage).toHaveBeenCalledWith(
-      ids.find((id) => id !== current.avatar),
-    );
-    expect(deleteImage).not.toHaveBeenCalledWith(current.avatar);
+    expect(deleteImage).toHaveBeenCalledWith(supersededImage?.id);
+    expect(deleteImage).not.toHaveBeenCalledWith(current.avatarId);
   });
 
   it.each(['jpeg', 'webp'] as const)(
@@ -228,6 +253,7 @@ describe('PATCH /api/users/:userId/avatar', () => {
       where: { id: user.id },
       data: {
         avatar: 'https://example.com/old.png',
+        avatarId: 'foodies/avatars/old',
       },
     });
     vi.mocked(uploadImage).mockRejectedValue(
@@ -244,6 +270,7 @@ describe('PATCH /api/users/:userId/avatar', () => {
       await prisma.user.findUnique({ where: { id: user.id } }),
     ).toMatchObject({
       avatar: 'https://example.com/old.png',
+      avatarId: 'foodies/avatars/old',
     });
     expect(deleteImage).not.toHaveBeenCalled();
   });

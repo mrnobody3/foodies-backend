@@ -77,25 +77,25 @@ export const updateUserAvatar = async (
   }
 
   const uploaded = await uploadImage(file.buffer, CLOUDINARY_FOLDERS.avatars);
-  let previousAvatar: string | null;
+  let previousAvatarId: string | null;
   try {
-    previousAvatar = await prisma.$transaction(async (tx) => {
-      const users = await tx.$queryRaw<{ avatar: string | null }[]>`
-        SELECT "avatar" FROM "users" WHERE "id" = ${userId} FOR UPDATE
+    previousAvatarId = await prisma.$transaction(async (tx) => {
+      const users = await tx.$queryRaw<{ avatarId: string | null }[]>`
+        SELECT "avatarId" FROM "users" WHERE "id" = ${userId} FOR UPDATE
       `;
       if (!users[0]) throw new HttpError(401, 'Not authorized');
 
       await tx.user.update({
         where: { id: userId },
-        data: { avatar: uploaded.url },
+        data: { avatar: uploaded.url, avatarId: uploaded.publicId },
       });
-      return users[0].avatar;
+      return users[0].avatarId;
     });
   } catch (error) {
     await deleteImage(uploaded.publicId);
     throw error;
   }
 
-  if (previousAvatar) await deleteImage(previousAvatar);
+  if (previousAvatarId) await deleteImage(previousAvatarId);
   return uploaded.url;
 };
