@@ -1,10 +1,8 @@
 import { z } from 'zod';
 import { registry } from '../openapi.ts';
+import { objectIdSchema } from './common.schemas.ts';
 
-const objectId = z
-  .string()
-  .trim()
-  .regex(/^[a-f\d]{24}$/i, 'Must be a 24-character hex id');
+const objectId = objectIdSchema;
 
 // An empty or whitespace-only value (?category=, ?category=%20) means "no filter"
 const optionalObjectId = z.preprocess(

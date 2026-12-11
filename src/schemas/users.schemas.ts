@@ -1,14 +1,12 @@
 import { z } from 'zod';
 import { registry } from '../openapi.ts';
+import { objectIdSchema } from './common.schemas.ts';
 import {
   paginatedResponseSchema,
   paginationQuerySchema,
 } from './pagination.schemas.ts';
 
-const objectId = z
-  .string()
-  .trim()
-  .regex(/^[a-f\d]{24}$/i, 'Must be a 24-character hex id');
+const objectId = objectIdSchema;
 
 export const userIdParamsSchema = z.object({
   userId: objectId,
