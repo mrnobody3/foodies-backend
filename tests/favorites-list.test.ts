@@ -1,78 +1,43 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
-import jwt from 'jsonwebtoken';
 
 import app from '../app.ts';
 import prisma from '../prisma/client.ts';
-import { generateId } from '../src/helpers/generateId.ts';
-import { env } from '../src/config/env.ts';
+import {
+  createUser,
+  authHeader,
+  createRecipeRefs,
+  createRecipe,
+} from './helpers/fixtures.ts';
 
 const route = '/api/recipes/favorites';
 
 describe('Favorites List API', () => {
   let userId: string;
   let otherUserId: string;
-  let accessToken: string;
+  let headers: Awaited<ReturnType<typeof authHeader>>;
   let recipeIds: string[];
 
   beforeEach(async () => {
-    const user = await prisma.user.create({
-      data: {
-        id: generateId(),
-        name: 'Favorites List User',
-        email: 'list@test.com',
-        password: 'test_password_hash',
-      },
-    });
-
-    const otherUser = await prisma.user.create({
-      data: {
-        id: generateId(),
-        name: 'Other User',
-        email: 'other@test.com',
-        password: 'test_password_hash',
-      },
-    });
+    const user = await createUser('Favorites List User');
+    const otherUser = await createUser('Other User');
 
     userId = user.id;
     otherUserId = otherUser.id;
 
-    accessToken = jwt.sign({ id: userId, type: 'access' }, env.JWT_SECRET, {
-      expiresIn: env.JWT_ACCESS_EXPIRES_IN,
-    });
+    headers = await authHeader(userId);
 
-    const category = await prisma.category.create({
-      data: {
-        id: generateId(),
-        name: `Category-${generateId()}`,
-      },
-    });
+    const refs = await createRecipeRefs();
 
-    const area = await prisma.area.create({
-      data: {
-        id: generateId(),
-        name: `Area-${generateId()}`,
-      },
-    });
+    const recipes = await Promise.all(
+      Array.from({ length: 5 }, (_, index) =>
+        createRecipe(otherUserId, refs, {
+          title: `Recipe ${index + 1}`,
+        }),
+      ),
+    );
 
-    recipeIds = [];
-
-    for (let i = 0; i < 5; i++) {
-      const recipe = await prisma.recipe.create({
-        data: {
-          id: generateId(),
-          title: `Recipe ${i + 1}`,
-          description: 'Test description',
-          instructions: 'Test instructions',
-          time: 30,
-          ownerId: otherUserId,
-          categoryId: category.id,
-          areaId: area.id,
-        },
-      });
-
-      recipeIds.push(recipe.id);
-    }
+    recipeIds = recipes.map(({ id }) => id);
   });
 
   const addFavorites = async () => {
@@ -80,7 +45,7 @@ describe('Favorites List API', () => {
       data: recipeIds.map((recipeId, index) => ({
         userId,
         recipeId,
-        createdAt: new Date(2026, 0, index + 1),
+        createdAt: new Date(Date.UTC(2026, 0, index + 1)),
       })),
     });
   };
@@ -93,27 +58,30 @@ describe('Favorites List API', () => {
       ],
     });
 
-    const response = await request(app)
-      .get(route)
-      .set('Authorization', `Bearer ${accessToken}`);
+    const response = await request(app).get(route).set(headers);
 
     expect(response.status).toBe(200);
-    expect(response.body).toMatchObject({
+
+    expect(response.body).toEqual({
       total: 1,
       page: 1,
-      limit: 12,
+      limit: 9,
       totalPages: 1,
       data: [
         {
           id: recipeIds[0],
+          title: 'Recipe 1',
+          description: 'Test description',
+          thumb: null,
+          owner: {
+            id: otherUserId,
+            name: 'Other User',
+            avatar: null,
+          },
           isFavorite: true,
         },
       ],
     });
-
-    expect(response.body).not.toHaveProperty('data.0.owner.password');
-
-    expect(response.body).not.toHaveProperty('data.0.owner.email');
   });
 
   it('returns the correct first page', async () => {
@@ -122,7 +90,7 @@ describe('Favorites List API', () => {
     const response = await request(app)
       .get(route)
       .query({ page: 1, limit: 2 })
-      .set('Authorization', `Bearer ${accessToken}`);
+      .set(headers);
 
     expect(response.status).toBe(200);
 
@@ -144,7 +112,7 @@ describe('Favorites List API', () => {
     const response = await request(app)
       .get(route)
       .query({ page: 2, limit: 2 })
-      .set('Authorization', `Bearer ${accessToken}`);
+      .set(headers);
 
     expect(response.status).toBe(200);
 
@@ -153,7 +121,10 @@ describe('Favorites List API', () => {
       page: 2,
       limit: 2,
       totalPages: 3,
-      data: [{ id: recipeIds[2] }, { id: recipeIds[1] }],
+      data: [
+        { id: recipeIds[2], isFavorite: true },
+        { id: recipeIds[1], isFavorite: true },
+      ],
     });
   });
 
@@ -163,7 +134,7 @@ describe('Favorites List API', () => {
     const response = await request(app)
       .get(route)
       .query({ page: 3, limit: 2 })
-      .set('Authorization', `Bearer ${accessToken}`);
+      .set(headers);
 
     expect(response.status).toBe(200);
 
@@ -172,7 +143,7 @@ describe('Favorites List API', () => {
       page: 3,
       limit: 2,
       totalPages: 3,
-      data: [{ id: recipeIds[0] }],
+      data: [{ id: recipeIds[0], isFavorite: true }],
     });
   });
 
@@ -182,7 +153,7 @@ describe('Favorites List API', () => {
     const response = await request(app)
       .get(route)
       .query({ page: 4, limit: 2 })
-      .set('Authorization', `Bearer ${accessToken}`);
+      .set(headers);
 
     expect(response.status).toBe(200);
 
@@ -196,16 +167,14 @@ describe('Favorites List API', () => {
   });
 
   it('returns an empty list when no favorites exist', async () => {
-    const response = await request(app)
-      .get(route)
-      .set('Authorization', `Bearer ${accessToken}`);
+    const response = await request(app).get(route).set(headers);
 
     expect(response.status).toBe(200);
 
     expect(response.body).toEqual({
       total: 0,
       page: 1,
-      limit: 12,
+      limit: 9,
       totalPages: 0,
       data: [],
     });
@@ -221,20 +190,63 @@ describe('Favorites List API', () => {
 
     const removed = await request(app)
       .delete(`/api/recipes/${recipeIds[0]}/favorites`)
-      .set('Authorization', `Bearer ${accessToken}`);
+      .set(headers);
 
     expect(removed.status).toBe(204);
 
-    const response = await request(app)
-      .get(route)
-      .set('Authorization', `Bearer ${accessToken}`);
+    const response = await request(app).get(route).set(headers);
 
     expect(response.status).toBe(200);
 
     expect(response.body).toEqual({
       total: 0,
       page: 1,
-      limit: 12,
+      limit: 9,
+      totalPages: 0,
+      data: [],
+    });
+  });
+
+  it('sorts favorites with identical dates by recipe ID', async () => {
+    const createdAt = new Date(Date.UTC(2026, 0, 1));
+    const sortedIds = [...recipeIds].sort();
+
+    await prisma.favorite.createMany({
+      data: [...sortedIds].reverse().map((recipeId) => ({
+        userId,
+        recipeId,
+        createdAt,
+      })),
+    });
+
+    const response = await request(app).get(route).set(headers);
+
+    expect(response.status).toBe(200);
+
+    expect(response.body).toMatchObject({
+      total: 5,
+      page: 1,
+      limit: 9,
+      totalPages: 1,
+      data: sortedIds.map((id) => ({
+        id,
+        isFavorite: true,
+      })),
+    });
+  });
+
+  it.each([
+    { page: 1, limit: 1 },
+    { page: 100000, limit: 50 },
+  ])('accepts valid pagination boundaries: %j', async (query) => {
+    const response = await request(app).get(route).query(query).set(headers);
+
+    expect(response.status).toBe(200);
+
+    expect(response.body).toEqual({
+      total: 0,
+      page: query.page,
+      limit: query.limit,
       totalPages: 0,
       data: [],
     });
@@ -248,12 +260,11 @@ describe('Favorites List API', () => {
     { page: 100001 },
     { limit: 0 },
     { limit: -1 },
-    { limit: 101 },
+    { limit: 1.5 },
+    { limit: 'abc' },
+    { limit: 51 },
   ])('rejects invalid pagination: %j', async (query) => {
-    const response = await request(app)
-      .get(route)
-      .query(query)
-      .set('Authorization', `Bearer ${accessToken}`);
+    const response = await request(app).get(route).query(query).set(headers);
 
     expect(response.status).toBe(400);
   });

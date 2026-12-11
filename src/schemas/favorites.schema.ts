@@ -1,5 +1,9 @@
 import { z } from 'zod';
 import { registry } from '../openapi.ts';
+import {
+  paginationQuerySchema,
+  paginatedResponseSchema,
+} from './pagination.schemas.ts';
 
 export const FavoriteParamsSchema = z.object({
   recipeId: z.string().regex(/^[a-fA-F0-9]{24}$/, {
@@ -7,9 +11,8 @@ export const FavoriteParamsSchema = z.object({
   }),
 });
 
-export const FavoritesQuerySchema = z.object({
-  page: z.coerce.number().int().min(1).max(100000).default(1),
-  limit: z.coerce.number().int().min(1).max(100).default(12),
+export const FavoritesQuerySchema = paginationQuerySchema.extend({
+  page: paginationQuerySchema.shape.page.unwrap().max(100000).default(1),
 });
 
 export type FavoritesQuery = z.infer<typeof FavoritesQuerySchema>;
@@ -89,13 +92,7 @@ const FavoriteRecipeSchema = registry.register(
 
 const FavoritesListResponseSchema = registry.register(
   'FavoritesListResponse',
-  z.object({
-    total: z.number().int().nonnegative(),
-    page: z.number().int().positive(),
-    limit: z.number().int().positive(),
-    totalPages: z.number().int().nonnegative(),
-    data: z.array(FavoriteRecipeSchema),
-  }),
+  paginatedResponseSchema(FavoriteRecipeSchema),
 );
 
 registry.registerPath({
