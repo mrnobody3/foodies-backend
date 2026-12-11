@@ -49,7 +49,13 @@ REST API для командного проєкту **Foodies** на Node.js + E
    npm run db:migrate
    ```
 
-5. Запустіть сервер у режимі розробки (з hot reload):
+5. Заповніть БД початковими даними (див. [Початкові дані (seed)](#початкові-дані-seed)):
+
+   ```bash
+   npm run db:seed
+   ```
+
+6. Запустіть сервер у режимі розробки (з hot reload):
 
    ```bash
    npm run dev
@@ -82,6 +88,29 @@ REST API для командного проєкту **Foodies** на Node.js + E
 
 Міграції лежать у `prisma/migrations/` і комітяться в Git. Не редагуйте вже застосовані міграції — створюйте нові.
 
+### Початкові дані (seed)
+
+```bash
+npm run db:seed        # те саме, що npx prisma db seed
+```
+
+Скрипт `prisma/seed.ts` імпортує CSV з `prisma/seed-data/` у порядку залежностей FK:
+
+| #   | Файл                       | Таблиця              | Рядків |
+| --- | -------------------------- | -------------------- | ------ |
+| 1   | `1_areas.csv`              | `areas`              | 27     |
+| 2   | `2_categories.csv`         | `categories`         | 15     |
+| 3   | `3_ingredients.csv`        | `ingredients`        | 574    |
+| 4   | `4_users.csv`              | `users`              | 3      |
+| 5   | `5_testimonials.csv`       | `testimonials`       | 3      |
+| 6   | `6_recipes.csv`            | `recipes`            | 285    |
+| 7   | `7_recipe_ingredients.csv` | `recipe_ingredients` | 2990   |
+
+- **Ідемпотентність:** усі вставки — `createMany({ skipDuplicates: true })` (`ON CONFLICT DO NOTHING`). Повторний запуск не падає і не створює дублікатів; наявні рядки не змінюються. Щоб перезалити дані з нуля: `npm run db:reset` (він сам запускає seed після міграцій).
+- **Категорії й регіони рецептів:** у `6_recipes.csv` вони записані назвами (`Dessert`, `British`). Скрипт перетворює їх на `categoryId` / `areaId` (без урахування регістру й пробілів) і зупиняється з помилкою, якщо назву не знайдено.
+- **Паролі:** у CSV користувачів немає паролів, тому всі сідовані користувачі отримують bcrypt-хеш `SEED_USER_PASSWORD` (за замовчуванням `Foodies123!`). Наприклад, можна увійти як `goit@gmail.com` / `Foodies123!`.
+- **Особливості даних:** у рецепта «Chakchouka» у джерелі немає `time`, тому записується `0` (скрипт виводить попередження). Порожні `description` рецептів і `measure` інгредієнтів зберігаються як `""`. Колонка `preview` з CSV завжди порожня, і в схемі для неї поля немає. У `categories.thumb` лишається `null`, бо в джерелі зображень категорій немає. URL зображень (`thumb`, `img`) зберігаються без змін.
+
 ### Схема
 
 9 таблиць. ID — рядки `VARCHAR(24)` у форматі MongoDB ObjectId (сумісні з CSV-даними для сідингу). Для нових записів використовуйте `generateId()` з `src/helpers/generateId.ts`.
@@ -102,26 +131,28 @@ REST API для командного проєкту **Foodies** на Node.js + E
 
 ## Змінні середовища
 
-| Змінна         | Опис                                                                  | За замовчуванням |
-| -------------- | --------------------------------------------------------------------- | ---------------- |
-| `PORT`         | Порт сервера                                                          | `3000`           |
-| `NODE_ENV`     | `development` / `production`. У `development` помилки містять `stack` | `development`    |
-| `CORS_ORIGIN`  | Дозволені origin через кому, або `*`                                  | `*`              |
-| `DATABASE_URL` | Рядок підключення до PostgreSQL (**обов'язкова**)                     | —                |
-| `JWT_SECRET`   | Секрет для підпису JWT                                                | —                |
+| Змінна               | Опис                                                                  | За замовчуванням |
+| -------------------- | --------------------------------------------------------------------- | ---------------- |
+| `PORT`               | Порт сервера                                                          | `3000`           |
+| `NODE_ENV`           | `development` / `production`. У `development` помилки містять `stack` | `development`    |
+| `CORS_ORIGIN`        | Дозволені origin через кому, або `*`                                  | `*`              |
+| `DATABASE_URL`       | Рядок підключення до PostgreSQL (**обов'язкова**)                     | —                |
+| `JWT_SECRET`         | Секрет для підпису JWT                                                | —                |
+| `SEED_USER_PASSWORD` | Пароль сідованих користувачів (`npm run db:seed`)                     | `Foodies123!`    |
 
 ## Доступні скрипти
 
-| Команда                     | Опис                                            |
-| --------------------------- | ----------------------------------------------- |
-| `npm run dev`               | Запуск з hot reload (`tsx watch`)               |
-| `npm start`                 | Запуск сервера (`tsx app.ts`)                   |
-| `npm run typecheck`         | Перевірка типів TypeScript (`tsc --noEmit`)     |
-| `npm run db:migrate`        | Створити/застосувати міграції (dev)             |
-| `npm run db:migrate:deploy` | Застосувати міграції без генерації нових (prod) |
-| `npm run db:reset`          | Скинути БД і застосувати всі міграції з нуля    |
-| `npm run db:generate`       | Генерація Prisma Client                         |
-| `npm run db:studio`         | Prisma Studio — GUI для перегляду даних         |
+| Команда                     | Опис                                                 |
+| --------------------------- | ---------------------------------------------------- |
+| `npm run dev`               | Запуск з hot reload (`tsx watch`)                    |
+| `npm start`                 | Запуск сервера (`tsx app.ts`)                        |
+| `npm run typecheck`         | Перевірка типів TypeScript (`tsc --noEmit`)          |
+| `npm run db:migrate`        | Створити/застосувати міграції (dev)                  |
+| `npm run db:migrate:deploy` | Застосувати міграції без генерації нових (prod)      |
+| `npm run db:reset`          | Скинути БД і застосувати всі міграції з нуля         |
+| `npm run db:generate`       | Генерація Prisma Client                              |
+| `npm run db:studio`         | Prisma Studio — GUI для перегляду даних              |
+| `npm run db:seed`           | Заповнити БД початковими даними з CSV (ідемпотентно) |
 
 ## Перевірка
 
@@ -171,6 +202,8 @@ foodies-backend/
 ├── prisma/
 │   ├── schema.prisma         # Схема БД
 │   ├── migrations/           # SQL-міграції (комітяться)
+│   ├── seed.ts               # Сід БД з CSV (npm run db:seed)
+│   ├── seed-data/            # CSV з початковими даними
 │   └── client.ts             # Singleton Prisma Client + checkDatabaseConnection()
 ├── prisma.config.ts          # Конфіг Prisma CLI (шлях до схеми, DATABASE_URL)
 ├── .env.example

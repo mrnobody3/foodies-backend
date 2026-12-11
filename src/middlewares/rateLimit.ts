@@ -1,4 +1,4 @@
-import rateLimit from 'express-rate-limit';
+import { rateLimit } from 'express-rate-limit';
 import { env } from '../config/env.ts';
 
 export const RATE_LIMIT_MESSAGE = 'Too many requests, please try again later';
