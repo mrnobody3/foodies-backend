@@ -23,6 +23,7 @@ const publicUserSelect = {
   id: true,
   name: true,
   email: true,
+  avatar: true,
 } as const;
 
 export const register = async (
@@ -76,7 +77,12 @@ export const login = async (
 
   res.status(200).json({
     ...tokens,
-    user: { id: user.id, name: user.name, email: user.email },
+    user: {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      avatar: user.avatar,
+    },
   });
 };
 

@@ -7,7 +7,7 @@ const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 const multerUpload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: MAX_FILE_SIZE_MB * 1024 * 1024, files: 1 },
+  limits: { fileSize: MAX_FILE_SIZE_MB * 1024 * 1024 + 1, files: 1 },
   fileFilter: (_req, file, callback) => {
     if (!ALLOWED_MIME_TYPES.includes(file.mimetype)) {
       callback(
@@ -33,6 +33,15 @@ export const uploadSingleImage =
           return;
         }
         next(new HttpError(400, `Upload error: ${error.message}`));
+        return;
+      }
+      if (req.file && req.file.size > MAX_FILE_SIZE_MB * 1024 * 1024) {
+        next(
+          new HttpError(
+            413,
+            `File is too large. Maximum size is ${MAX_FILE_SIZE_MB} MB`,
+          ),
+        );
         return;
       }
       next(error);

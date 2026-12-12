@@ -1,10 +1,8 @@
 import { z } from 'zod';
 import { registry } from '../openapi.ts';
+import { objectIdSchema } from './common.schemas.ts';
 
-const objectId = z
-  .string()
-  .trim()
-  .regex(/^[a-f\d]{24}$/i, 'Must be a 24-character hex id');
+const objectId = objectIdSchema;
 
 // An empty or whitespace-only value (?category=, ?category=%20) means "no filter"
 const optionalObjectId = z.preprocess(
@@ -105,5 +103,20 @@ registry.registerPath({
     },
     401: { description: 'Not authorized' },
     413: { description: 'File is too large (max 5 MB)' },
+registry.registerPath({
+  method: 'delete',
+  path: '/api/recipes/{id}',
+  tags: ['Recipes'],
+  summary: 'Delete own recipe',
+  description:
+    'Deletes a recipe of the current user together with its ingredients list and favorites. Only the author can delete a recipe.',
+  security: [{ bearerAuth: [] }],
+  request: { params: recipeIdParamsSchema },
+  responses: {
+    204: { description: 'Recipe deleted' },
+    400: { description: 'Invalid recipe id' },
+    401: { description: 'Not authorized' },
+    403: { description: 'The recipe belongs to another user' },
+    404: { description: 'Recipe not found' },
   },
 });

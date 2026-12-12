@@ -1,10 +1,12 @@
 import { Router } from 'express';
 import {
+  deleteRecipe,
   getPopular,
   getRecipe,
   getRecipes,
   createRecipe,
 } from '../controllers/recipes.controller.ts';
+import authenticate from '../middlewares/authenticate.ts';
 import { validate } from '../middlewares/validate.ts';
 import authenticate from '../middlewares/authenticate.ts';
 import { uploadSingleImage } from '../middlewares/upload.ts';
@@ -31,6 +33,11 @@ recipesRouter.post(
   uploadSingleImage('thumb'),
   validate('body', createRecipeSchema),
   createRecipe,
+recipesRouter.delete(
+  '/:id',
+  authenticate,
+  validate('params', recipeIdParamsSchema),
+  deleteRecipe,
 );
 
 export default recipesRouter;

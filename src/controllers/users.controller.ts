@@ -1,0 +1,24 @@
+import type { Request, Response } from 'express';
+import { listUserRecipes } from '../services/users.service.ts';
+import type { PaginationQuery } from '../schemas/pagination.schemas.ts';
+import type { UserIdParams } from '../schemas/users.schemas.ts';
+import { HttpError } from '../helpers/HttpError.ts';
+import { updateUserAvatar } from '../services/users.service.ts';
+
+export const getUserRecipes = async (_req: Request, res: Response) => {
+  const { userId } = res.locals.params as UserIdParams;
+  const pagination = res.locals.query as PaginationQuery;
+
+  const result = await listUserRecipes(userId, pagination);
+
+  res.status(200).json(result);
+};
+
+export const updateAvatar = async (req: Request, res: Response) => {
+  if (!req.file) {
+    throw new HttpError(400, 'Avatar image is required');
+  }
+
+  const avatar = await updateUserAvatar(req.user!.id, req.file);
+  res.status(200).json({ avatar });
+};
