@@ -1,11 +1,13 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
 import bcrypt from 'bcrypt';
+import jwt from 'jsonwebtoken';
 
 import app from '../app.ts';
 import prisma from '../prisma/client.ts';
 import { generateId } from '../src/helpers/generateId.ts';
 import { hashToken } from '../src/services/auth.service.ts';
+import { env } from '../src/config/env.ts';
 
 enum ERoutes {
   REGISTER = '/api/auth/register',
@@ -281,6 +283,60 @@ describe('Auth API', () => {
         .post(ERoutes.REFRESH)
         .send({ refreshToken: registered.refreshToken });
       expect(refreshResponse.status).toBe(401);
+    });
+
+    it('should reject the old access token after logout', async () => {
+      const registered = (
+        await request(app).post(ERoutes.REGISTER).send(testUser)
+      ).body as AuthBody;
+
+      // Token issued a minute ago, as in a real session. Tokens issued in
+      // the same second as the logout are not revoked (see logout).
+      const oldToken = jwt.sign(
+        {
+          id: registered.user.id,
+          type: 'access',
+          iat: Math.floor(Date.now() / 1000) - 60,
+        },
+        env.JWT_SECRET,
+        { expiresIn: env.JWT_ACCESS_EXPIRES_IN },
+      );
+
+      const beforeLogout = await request(app)
+        .get(ERoutes.ME)
+        .set('Authorization', `Bearer ${oldToken}`);
+      expect(beforeLogout.status).toBe(200);
+
+      const logoutResponse = await request(app)
+        .post(ERoutes.LOGOUT)
+        .set('Authorization', `Bearer ${oldToken}`);
+      expect(logoutResponse.status).toBe(204);
+
+      const afterLogout = await request(app)
+        .get(ERoutes.ME)
+        .set('Authorization', `Bearer ${oldToken}`);
+      expect(afterLogout.status).toBe(401);
+    });
+
+    it('should accept a new login right after logout', async () => {
+      const registered = (
+        await request(app).post(ERoutes.REGISTER).send(testUser)
+      ).body as AuthBody;
+
+      await request(app)
+        .post(ERoutes.LOGOUT)
+        .set('Authorization', `Bearer ${registered.accessToken}`);
+
+      const loggedIn = (
+        await request(app)
+          .post(ERoutes.LOGIN)
+          .send({ email: testUser.email, password: testUser.password })
+      ).body as AuthBody;
+
+      const response = await request(app)
+        .get(ERoutes.ME)
+        .set('Authorization', `Bearer ${loggedIn.accessToken}`);
+      expect(response.status).toBe(200);
     });
 
     it('should return 401 without an access token', async () => {
