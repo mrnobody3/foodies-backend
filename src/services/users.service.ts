@@ -110,3 +110,50 @@ export const getCurrentUser = async (userId: string) => {
     followingCount: _count.following,
   };
 };
+
+export const listFollowing = async (
+  currentUserId: string,
+  pagination: PaginationQuery,
+) => {
+  const where = {
+    followerId: currentUserId,
+  } satisfies Prisma.FollowerWhereInput;
+
+  const [total, rows] = await prisma.$transaction(
+    [
+      prisma.follower.count({ where }),
+      prisma.follower.findMany({
+        where,
+        select: {
+          following: {
+            select: {
+              id: true,
+              name: true,
+              avatar: true,
+              _count: { select: { recipes: true } },
+              // Card shows up to 4 latest photos, so recipes without a photo are skipped
+              recipes: {
+                where: { thumb: { not: null } },
+                orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+                take: 4,
+                select: { id: true, thumb: true },
+              },
+            },
+          },
+        },
+        // Latest followed first, followingId breaks ties
+        orderBy: [{ createdAt: 'desc' }, { followingId: 'desc' }],
+        ...toSkipTake(pagination),
+      }),
+    ],
+    { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+  );
+
+  const data = rows.map(({ following: { _count, ...user } }) => ({
+    ...user,
+    recipesCount: _count.recipes,
+    isFollowing: true,
+  }));
+
+  return paginate(data, total, pagination);
+};

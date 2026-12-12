@@ -118,3 +118,42 @@ registry.registerPath({
     401: { description: 'Not authorized' },
   },
 });
+
+export const followingQuerySchema = paginationQuerySchema;
+
+export const UserCardSchema = registry.register(
+  'UserCard',
+  z.object({
+    id: z.string(),
+    name: z.string(),
+    avatar: z.string().nullable(),
+    recipesCount: z.number().int(),
+    recipes: z.array(z.object({ id: z.string(), thumb: z.string() })),
+    isFollowing: z.boolean(),
+  }),
+);
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/users/following',
+  tags: ['Users'],
+  summary: 'Get users the current user follows',
+  description:
+    'Users followed by the authorized user, latest followed first, with server-side pagination. recipes has up to 4 latest recipes with a photo.',
+  security: [{ bearerAuth: [] }],
+  request: {
+    query: followingQuerySchema,
+  },
+  responses: {
+    200: {
+      description: 'A page of followed users (data is empty if none)',
+      content: {
+        'application/json': {
+          schema: paginatedResponseSchema(UserCardSchema),
+        },
+      },
+    },
+    400: { description: 'Invalid pagination params' },
+    401: { description: 'Not authorized' },
+  },
+});
