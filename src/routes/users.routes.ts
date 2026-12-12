@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import {
+  getCurrent,
   getUserById,
   getUserRecipes,
 } from '../controllers/users.controller.ts';
@@ -11,6 +12,8 @@ import {
 } from '../schemas/users.schemas.ts';
 
 const usersRouter = Router();
+
+usersRouter.get('/current', authenticate, getCurrent);
 
 usersRouter.get(
   '/:userId/recipes',

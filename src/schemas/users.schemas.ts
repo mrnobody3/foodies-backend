@@ -87,3 +87,34 @@ registry.registerPath({
     404: { description: 'User not found' },
   },
 });
+
+const CurrentUserSchema = registry.register(
+  'CurrentUser',
+  z.object({
+    id: z.string(),
+    name: z.string(),
+    email: z.string(),
+    avatar: z.string().nullable(),
+    recipesCount: z.number().int(),
+    favoritesCount: z.number().int(),
+    followersCount: z.number().int(),
+    followingCount: z.number().int(),
+  }),
+);
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/users/current',
+  tags: ['Users'],
+  summary: 'Get current user',
+  description:
+    'Profile of the authorized user with recipes, favorites, followers and following counts.',
+  security: [{ bearerAuth: [] }],
+  responses: {
+    200: {
+      description: 'Current user',
+      content: { 'application/json': { schema: CurrentUserSchema } },
+    },
+    401: { description: 'Not authorized' },
+  },
+});
