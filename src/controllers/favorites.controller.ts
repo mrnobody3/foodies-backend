@@ -6,6 +6,7 @@ import * as favoritesService from '../services/favorites.service.ts';
 import type { FavoriteParamsSchema } from '../schemas/favorites.schema.ts';
 
 type FavoriteParams = z.infer<typeof FavoriteParamsSchema>;
+import type { FavoritesQuery } from '../schemas/favorites.schema.ts';
 
 export const addFavorite = async (req: Request, res: Response) => {
   if (!req.user) {
@@ -39,13 +40,7 @@ export const getFavorites = async (req: Request, res: Response) => {
     throw new HttpError(401, 'Not authorized');
   }
 
-  const result = FavoritesQuerySchema.safeParse(req.query);
-
-  if (!result.success) {
-    throw new HttpError(400, 'Invalid pagination parameters');
-  }
-
-  const { page, limit } = result.data;
+  const { page, limit } = res.locals.query as FavoritesQuery;
 
   const favorites = await favoritesService.listFavorites(
     req.user.id,
