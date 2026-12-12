@@ -1,4 +1,6 @@
 import { Router } from 'express';
+import { validate } from '../middlewares/validate.ts';
+import { FavoritesQuerySchema } from '../schemas/favorites.schema.ts';
 
 import authenticate from '../middlewares/authenticate.ts';
 import { HttpError } from '../helpers/HttpError.ts';
@@ -11,7 +13,12 @@ import {
 
 const favoritesRouter = Router();
 
-favoritesRouter.get('/favorites', authenticate, getFavorites);
+favoritesRouter.get(
+  '/favorites',
+  authenticate,
+  validate('query', FavoritesQuerySchema),
+  getFavorites,
+);
 
 favoritesRouter.post(
   '/:recipeId/favorites',
