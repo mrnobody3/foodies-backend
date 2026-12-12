@@ -3,7 +3,10 @@ import type { z } from 'zod';
 
 import { HttpError } from '../helpers/HttpError.ts';
 import * as favoritesService from '../services/favorites.service.ts';
-import type { FavoriteParamsSchema } from '../schemas/favorites.schema.ts';
+import type {
+  FavoriteParamsSchema,
+  FavoritesStatusBody,
+} from '../schemas/favorites.schema.ts';
 
 type FavoriteParams = z.infer<typeof FavoriteParamsSchema>;
 import type { FavoritesQuery } from '../schemas/favorites.schema.ts';
@@ -49,4 +52,19 @@ export const getFavorites = async (req: Request, res: Response) => {
   );
 
   res.status(200).json(favorites);
+};
+
+export const getFavoritesStatus = async (req: Request, res: Response) => {
+  if (!req.user) {
+    throw new HttpError(401, 'Not authorized');
+  }
+
+  const { recipeIds } = res.locals.body as FavoritesStatusBody;
+
+  const statuses = await favoritesService.getFavoritesStatus(
+    req.user.id,
+    recipeIds,
+  );
+
+  res.status(200).json(statuses);
 };
