@@ -1,5 +1,5 @@
 import type { Request, Response } from 'express';
-import { listUserRecipes } from '../services/users.service.ts';
+import { getUserProfile, listUserRecipes } from '../services/users.service.ts';
 import type { PaginationQuery } from '../schemas/pagination.schemas.ts';
 import type { UserIdParams } from '../schemas/users.schemas.ts';
 
@@ -10,4 +10,12 @@ export const getUserRecipes = async (_req: Request, res: Response) => {
   const result = await listUserRecipes(userId, pagination);
 
   res.status(200).json(result);
+};
+
+export const getUserById = async (req: Request, res: Response) => {
+  const { userId } = res.locals.params as UserIdParams;
+
+  const profile = await getUserProfile(userId, req.user!.id);
+
+  res.status(200).json(profile);
 };

@@ -52,3 +52,38 @@ registry.registerPath({
     404: { description: 'User not found' },
   },
 });
+
+const UserProfileSchema = registry.register(
+  'UserProfile',
+  z.object({
+    id: z.string(),
+    name: z.string(),
+    email: z.string(),
+    avatar: z.string().nullable(),
+    recipesCount: z.number().int(),
+    followersCount: z.number().int(),
+    isFollowing: z.boolean(),
+  }),
+);
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/users/{userId}',
+  tags: ['Users'],
+  summary: 'Get profile of a user',
+  description:
+    'Public profile of another user (or own) with recipes and followers counts. isFollowing shows whether the current user follows this profile.',
+  security: [{ bearerAuth: [] }],
+  request: {
+    params: userIdParamsSchema,
+  },
+  responses: {
+    200: {
+      description: 'User profile',
+      content: { 'application/json': { schema: UserProfileSchema } },
+    },
+    400: { description: 'Invalid user id' },
+    401: { description: 'Not authorized' },
+    404: { description: 'User not found' },
+  },
+});
