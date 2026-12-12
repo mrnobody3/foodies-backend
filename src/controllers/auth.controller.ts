@@ -107,7 +107,17 @@ export const refresh = async (
 };
 
 export const logout = async (req: Request, res: Response) => {
-  await prisma.refreshToken.deleteMany({ where: { userId: req.user!.id } });
+  const userId = req.user!.id;
+
+  // JWT iat has second resolution, so the cutoff is rounded down to a whole
+  // second: a login right after logout still gets a working token. A token
+  // issued in the same second as the logout stays valid until it expires.
+  const tokensValidAfter = new Date(Math.floor(Date.now() / 1000) * 1000);
+
+  await prisma.$transaction([
+    prisma.user.update({ where: { id: userId }, data: { tokensValidAfter } }),
+    prisma.refreshToken.deleteMany({ where: { userId } }),
+  ]);
 
   res.status(204).end();
 };
