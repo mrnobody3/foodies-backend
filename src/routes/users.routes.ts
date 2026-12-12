@@ -2,10 +2,13 @@ import { Router } from 'express';
 import {
   getUserRecipes,
   updateAvatar,
+  getCurrent,
+  getFollowing,
 } from '../controllers/users.controller.ts';
 import authenticate from '../middlewares/authenticate.ts';
 import { validate } from '../middlewares/validate.ts';
 import {
+  followingQuerySchema,
   userIdParamsSchema,
   userRecipesQuerySchema,
 } from '../schemas/users.schemas.ts';
@@ -26,6 +29,15 @@ usersRouter.patch(
   authenticate,
   uploadSingleImage('avatar'),
   updateAvatar,
+);
+
+usersRouter.get('/current', authenticate, getCurrent);
+
+usersRouter.get(
+  '/following',
+  authenticate,
+  validate('query', followingQuerySchema),
+  getFollowing,
 );
 
 export default usersRouter;
