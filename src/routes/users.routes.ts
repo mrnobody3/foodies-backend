@@ -43,6 +43,7 @@ usersRouter.get(
 usersRouter.patch(
   '/:userId/avatar',
   authenticate,
+  validate('params', userIdParamsSchema),
   uploadSingleImage('avatar'),
   updateAvatar,
 );
