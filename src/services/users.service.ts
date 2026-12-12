@@ -1,11 +1,11 @@
 import prisma from '../../prisma/client.ts';
 import { Prisma } from '../../generated/prisma/client.ts';
-import sharp from 'sharp';
 import {
   CLOUDINARY_FOLDERS,
   deleteImage,
   uploadImage,
 } from '../helpers/cloudinary.ts';
+import { assertValidImage } from '../helpers/assertValidImage.ts';
 import { HttpError } from '../helpers/HttpError.ts';
 import { paginate, toSkipTake } from '../helpers/pagination.ts';
 import type { PaginationQuery } from '../schemas/pagination.schemas.ts';
@@ -55,26 +55,7 @@ export const updateUserAvatar = async (
   userId: string,
   file: Express.Multer.File,
 ) => {
-  const formats: Record<string, string> = {
-    'image/jpeg': 'jpeg',
-    'image/png': 'png',
-    'image/webp': 'webp',
-  };
-
-  try {
-    const image = sharp(file.buffer, {
-      failOn: 'warning',
-      limitInputPixels: 40_000_000,
-    });
-    const metadata = await image.metadata();
-    if (metadata.format !== formats[file.mimetype]) {
-      throw new HttpError(400, 'Image content does not match its type');
-    }
-    await image.resize(1, 1).toBuffer();
-  } catch (error) {
-    if (error instanceof HttpError) throw error;
-    throw new HttpError(400, 'Invalid or unsupported image');
-  }
+  await assertValidImage(file);
 
   const uploaded = await uploadImage(file.buffer, CLOUDINARY_FOLDERS.avatars);
   let previousAvatarId: string | null;
