@@ -6,6 +6,8 @@ import {
   getUserRecipes,
   updateAvatar,
   getFollowers,
+  followUser,
+  unfollowUser,
 } from '../controllers/users.controller.ts';
 import authenticate from '../middlewares/authenticate.ts';
 import { validate } from '../middlewares/validate.ts';
@@ -14,6 +16,7 @@ import {
   followersQuerySchema,
   userIdParamsSchema,
   userRecipesQuerySchema,
+  followedUserIdParamsSchema,
 } from '../schemas/users.schemas.ts';
 import { uploadSingleImage } from '../middlewares/upload.ts';
 
@@ -59,6 +62,22 @@ usersRouter.get(
   validate('params', userIdParamsSchema),
   validate('query', followersQuerySchema),
   getFollowers,
+);
+
+usersRouter.post(
+  '/:userId/follow',
+  authenticate,
+  validate('params', userIdParamsSchema),
+  validate('body', followedUserIdParamsSchema),
+  followUser,
+);
+
+usersRouter.delete(
+  '/:userId/unfollow',
+  authenticate,
+  validate('params', userIdParamsSchema),
+  validate('body', followedUserIdParamsSchema),
+  unfollowUser,
 );
 
 // Keep /:userId last: static paths (/current, /following) go above it

@@ -3,6 +3,7 @@ import request from 'supertest';
 
 import app from '../app.ts';
 import prisma from '../prisma/client.ts';
+import { generateId } from '../src/helpers/generateId.ts';
 import {
   authHeader,
   createRecipe,
@@ -63,6 +64,107 @@ describe('GET /api/users/following', () => {
           isFollowing: true,
         },
       ],
+    });
+
+    describe('Follow and unfollow users', () => {
+      it('uses the body target when following and unfollowing', async () => {
+        const user = await createUser();
+        const target = await createUser();
+        const headers = await authHeader(user.id);
+        const body = { followedUserId: target.id };
+
+        const followResponse = await request(app)
+          .post(`/api/users/${user.id}/follow`)
+          .set(headers)
+          .send(body);
+
+        expect(followResponse.status).toBe(201);
+        expect(followResponse.body).toEqual({
+          message: `Followed user ${target.id}`,
+        });
+        expect(
+          await prisma.follower.findUnique({
+            where: {
+              followerId_followingId: {
+                followerId: user.id,
+                followingId: target.id,
+              },
+            },
+          }),
+        ).not.toBeNull();
+
+        const unfollowResponse = await request(app)
+          .delete(`/api/users/${user.id}/unfollow`)
+          .set(headers)
+          .send(body);
+
+        expect(unfollowResponse.status).toBe(204);
+        expect(await prisma.follower.count()).toBe(0);
+      });
+
+      it('returns 404 when the followed user does not exist', async () => {
+        const user = await createUser();
+
+        const response = await request(app)
+          .post(`/api/users/${user.id}/follow`)
+          .set(await authHeader(user.id))
+          .send({ followedUserId: generateId() });
+
+        expect(response.status).toBe(404);
+        expect(await prisma.follower.count()).toBe(0);
+      });
+
+      it('preserves the conflict response for duplicate follows', async () => {
+        const user = await createUser();
+        const target = await createUser();
+        await follow(user.id, target.id);
+
+        const response = await request(app)
+          .post(`/api/users/${user.id}/follow`)
+          .set(await authHeader(user.id))
+          .send({ followedUserId: target.id });
+
+        expect(response.status).toBe(409);
+        expect(await prisma.follower.count()).toBe(1);
+      });
+
+      it.each(['follow', 'unfollow'] as const)(
+        'rejects %s on behalf of another user',
+        async (action) => {
+          const user = await createUser();
+          const other = await createUser();
+          const target = await createUser();
+          const headers = await authHeader(user.id);
+          const call =
+            action === 'follow'
+              ? request(app).post(`/api/users/${other.id}/follow`)
+              : request(app).delete(`/api/users/${other.id}/unfollow`);
+
+          const response = await call
+            .set(headers)
+            .send({ followedUserId: target.id });
+
+          expect(response.status).toBe(403);
+        },
+      );
+
+      it.each(['follow', 'unfollow'] as const)(
+        'rejects %s for the authenticated user',
+        async (action) => {
+          const user = await createUser();
+          const headers = await authHeader(user.id);
+          const call =
+            action === 'follow'
+              ? request(app).post(`/api/users/${user.id}/follow`)
+              : request(app).delete(`/api/users/${user.id}/unfollow`);
+
+          const response = await call
+            .set(headers)
+            .send({ followedUserId: user.id });
+
+          expect(response.status).toBe(400);
+        },
+      );
     });
   });
 

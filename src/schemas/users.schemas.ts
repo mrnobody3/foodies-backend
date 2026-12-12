@@ -219,3 +219,66 @@ registry.registerPath({
     401: { description: 'Not authorized' },
   },
 });
+
+export const followedUserIdParamsSchema = z.object({
+  followedUserId: objectId,
+});
+
+export type FollowedUserIdBody = z.infer<typeof followedUserIdParamsSchema>;
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/users/{userId}/follow',
+  tags: ['Users'],
+  summary: 'Make user follow a specific user',
+  description:
+    'The authenticated user ID goes in the path; the user to follow goes in followedUserId.',
+  security: [{ bearerAuth: [] }],
+  request: {
+    params: userIdParamsSchema,
+    body: {
+      required: true,
+      content: {
+        'application/json': { schema: followedUserIdParamsSchema },
+      },
+    },
+  },
+  responses: {
+    201: {
+      description: 'User successfully followed',
+    },
+    400: { description: 'Invalid user ID or followed user ID' },
+    401: { description: 'Not authorized' },
+    403: { description: 'Path user ID does not match the authenticated user' },
+    404: { description: 'User not found' },
+    409: { description: 'Already following this user' },
+  },
+});
+
+registry.registerPath({
+  method: 'delete',
+  path: '/api/users/{userId}/unfollow',
+  tags: ['Users'],
+  summary: 'Make user unfollow a specific user',
+  description:
+    'The authenticated user ID goes in the path; the user to unfollow goes in followedUserId.',
+  security: [{ bearerAuth: [] }],
+  request: {
+    params: userIdParamsSchema,
+    body: {
+      required: true,
+      content: {
+        'application/json': { schema: followedUserIdParamsSchema },
+      },
+    },
+  },
+  responses: {
+    204: {
+      description: 'User successfully unfollowed',
+    },
+    400: { description: 'Invalid user ID or followed user ID' },
+    401: { description: 'Not authorized' },
+    403: { description: 'Path user ID does not match the authenticated user' },
+    404: { description: 'Follow relationship not found' },
+  },
+});
