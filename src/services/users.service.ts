@@ -44,3 +44,69 @@ export const listUserRecipes = async (
 
   return paginate(data, total, pagination);
 };
+
+export const getUserProfile = async (userId: string, currentUserId: string) => {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      avatar: true,
+      _count: { select: { recipes: true, followers: true } },
+      // Empty unless the current user follows this profile
+      followers: {
+        where: { followerId: currentUserId },
+        select: { followerId: true },
+        take: 1,
+      },
+    },
+  });
+
+  if (!user) {
+    throw new HttpError(404, 'User not found');
+  }
+
+  const { _count, followers, ...profile } = user;
+
+  return {
+    ...profile,
+    recipesCount: _count.recipes,
+    followersCount: _count.followers,
+    isFollowing: followers.length > 0,
+  };
+};
+
+export const getCurrentUser = async (userId: string) => {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      avatar: true,
+      _count: {
+        select: {
+          recipes: true,
+          favorites: true,
+          followers: true,
+          following: true,
+        },
+      },
+    },
+  });
+
+  if (!user) {
+    throw new HttpError(401, 'Not authorized');
+  }
+
+  const { _count, ...profile } = user;
+
+  return {
+    ...profile,
+    recipesCount: _count.recipes,
+    favoritesCount: _count.favorites,
+    followersCount: _count.followers,
+    followingCount: _count.following,
+  };
+};
