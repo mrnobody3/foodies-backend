@@ -4,6 +4,7 @@ import {
   getUserProfile,
   listFollowing,
   listUserRecipes,
+  listFollowers,
 } from '../services/users.service.ts';
 import type { PaginationQuery } from '../schemas/pagination.schemas.ts';
 import type { UserIdParams } from '../schemas/users.schemas.ts';
@@ -45,7 +46,17 @@ export const getCurrent = async (req: Request, res: Response) => {
 export const getFollowing = async (req: Request, res: Response) => {
   const pagination = res.locals.query as PaginationQuery;
 
-  const result = await listFollowing(req.user!.id, pagination);
+  const { userId } = res.locals.params as UserIdParams;
+  const result = await listFollowing(userId, pagination);
+
+  res.status(200).json(result);
+};
+
+export const getFollowers = async (req: Request, res: Response) => {
+  const pagination = res.locals.query as PaginationQuery;
+
+  const { userId } = res.locals.params as UserIdParams;
+  const result = await listFollowers(userId, pagination);
 
   res.status(200).json(result);
 };

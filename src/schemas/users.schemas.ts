@@ -154,6 +154,7 @@ registry.registerPath({
 });
 
 export const followingQuerySchema = paginationQuerySchema;
+export const followersQuerySchema = paginationQuerySchema;
 
 export const UserCardSchema = registry.register(
   'UserCard',
@@ -169,18 +170,45 @@ export const UserCardSchema = registry.register(
 
 registry.registerPath({
   method: 'get',
-  path: '/api/users/following',
+  path: '/api/users/{userId}/following',
   tags: ['Users'],
-  summary: 'Get users the current user follows',
+  summary: 'Get users followed by a specific user',
   description:
-    'Users followed by the authorized user, latest followed first, with server-side pagination. recipes has up to 4 latest recipes with a photo.',
+    'Users followed by the specified user, latest followed first, with server-side pagination. recipes has up to 4 latest recipes with a photo.',
   security: [{ bearerAuth: [] }],
   request: {
+    params: userIdParamsSchema,
     query: followingQuerySchema,
   },
   responses: {
     200: {
       description: 'A page of followed users (data is empty if none)',
+      content: {
+        'application/json': {
+          schema: paginatedResponseSchema(UserCardSchema),
+        },
+      },
+    },
+    400: { description: 'Invalid pagination params' },
+    401: { description: 'Not authorized' },
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/users/{userId}/followers',
+  tags: ['Users'],
+  summary: 'Get users following a specific user',
+  description:
+    'Users following the specified user, latest followed first, with server-side pagination. recipes has up to 4 latest recipes with a photo.',
+  security: [{ bearerAuth: [] }],
+  request: {
+    params: userIdParamsSchema,
+    query: followersQuerySchema,
+  },
+  responses: {
+    200: {
+      description: 'A page of followers (data is empty if none)',
       content: {
         'application/json': {
           schema: paginatedResponseSchema(UserCardSchema),

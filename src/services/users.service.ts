@@ -147,13 +147,22 @@ export const updateUserAvatar = async (
   return uploaded.url;
 };
 
-export const listFollowing = async (
+const listFollRelationship = async (
   currentUserId: string,
   pagination: PaginationQuery,
+  type: 'following' | 'followers',
 ) => {
-  const where = {
-    followerId: currentUserId,
-  } satisfies Prisma.FollowerWhereInput;
+  let where: Prisma.FollowerWhereInput;
+
+  if (type === 'following') {
+    where = {
+      followerId: currentUserId,
+    } satisfies Prisma.FollowerWhereInput;
+  } else {
+    where = {
+      followingId: currentUserId,
+    } satisfies Prisma.FollowerWhereInput;
+  }
 
   const [total, rows] = await prisma.$transaction(
     [
@@ -193,3 +202,18 @@ export const listFollowing = async (
 
   return paginate(data, total, pagination);
 };
+
+export const listFollowing = async (
+  currentUserId: string,
+  pagination: PaginationQuery,
+) => {
+  return listFollRelationship(currentUserId, pagination, 'following');
+};
+
+export const listFollowers = async (
+  currentUserId: string,
+  pagination: PaginationQuery,
+) => {
+  return listFollRelationship(currentUserId, pagination, 'followers');
+};
+

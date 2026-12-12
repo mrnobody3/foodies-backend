@@ -5,11 +5,13 @@ import {
   getUserById,
   getUserRecipes,
   updateAvatar,
+  getFollowers,
 } from '../controllers/users.controller.ts';
 import authenticate from '../middlewares/authenticate.ts';
 import { validate } from '../middlewares/validate.ts';
 import {
   followingQuerySchema,
+  followersQuerySchema,
   userIdParamsSchema,
   userRecipesQuerySchema,
 } from '../schemas/users.schemas.ts';
@@ -41,6 +43,24 @@ usersRouter.patch(
   updateAvatar,
 );
 
+usersRouter.get('/current', authenticate, getCurrent);
+
+usersRouter.get(
+  '/:userId/following',
+  authenticate,
+  validate('params', userIdParamsSchema),
+  validate('query', followingQuerySchema),
+  getFollowing,
+);
+
+usersRouter.get(
+  '/:userId/followers',
+  authenticate,
+  validate('params', userIdParamsSchema),
+  validate('query', followersQuerySchema),
+  getFollowers,
+);
+
 // Keep /:userId last: static paths (/current, /following) go above it
 usersRouter.get(
   '/:userId',
@@ -48,5 +68,4 @@ usersRouter.get(
   validate('params', userIdParamsSchema),
   getUserById,
 );
-
 export default usersRouter;
