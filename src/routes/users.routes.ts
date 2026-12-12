@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import {
+  getUserById,
   getUserRecipes,
-  updateAvatar,
+  updateAvatar
 } from '../controllers/users.controller.ts';
 import authenticate from '../middlewares/authenticate.ts';
 import { validate } from '../middlewares/validate.ts';
@@ -26,6 +27,14 @@ usersRouter.patch(
   authenticate,
   uploadSingleImage('avatar'),
   updateAvatar,
+);
+
+// Keep /:userId last: static paths (/current, /following) go above it
+usersRouter.get(
+  '/:userId',
+  authenticate,
+  validate('params', userIdParamsSchema),
+  getUserById,
 );
 
 export default usersRouter;
