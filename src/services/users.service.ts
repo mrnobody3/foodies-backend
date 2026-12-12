@@ -44,3 +44,116 @@ export const listUserRecipes = async (
 
   return paginate(data, total, pagination);
 };
+
+export const getUserProfile = async (userId: string, currentUserId: string) => {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      avatar: true,
+      _count: { select: { recipes: true, followers: true } },
+      // Empty unless the current user follows this profile
+      followers: {
+        where: { followerId: currentUserId },
+        select: { followerId: true },
+        take: 1,
+      },
+    },
+  });
+
+  if (!user) {
+    throw new HttpError(404, 'User not found');
+  }
+
+  const { _count, followers, ...profile } = user;
+
+  return {
+    ...profile,
+    recipesCount: _count.recipes,
+    followersCount: _count.followers,
+    isFollowing: followers.length > 0,
+  };
+};
+
+export const getCurrentUser = async (userId: string) => {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      avatar: true,
+      _count: {
+        select: {
+          recipes: true,
+          favorites: true,
+          followers: true,
+          following: true,
+        },
+      },
+    },
+  });
+
+  if (!user) {
+    throw new HttpError(401, 'Not authorized');
+  }
+
+  const { _count, ...profile } = user;
+
+  return {
+    ...profile,
+    recipesCount: _count.recipes,
+    favoritesCount: _count.favorites,
+    followersCount: _count.followers,
+    followingCount: _count.following,
+  };
+};
+
+export const listFollowing = async (
+  currentUserId: string,
+  pagination: PaginationQuery,
+) => {
+  const where = {
+    followerId: currentUserId,
+  } satisfies Prisma.FollowerWhereInput;
+
+  const [total, rows] = await prisma.$transaction(
+    [
+      prisma.follower.count({ where }),
+      prisma.follower.findMany({
+        where,
+        select: {
+          following: {
+            select: {
+              id: true,
+              name: true,
+              avatar: true,
+              _count: { select: { recipes: true } },
+              // Card shows up to 4 latest photos, so recipes without a photo are skipped
+              recipes: {
+                where: { thumb: { not: null } },
+                orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+                take: 4,
+                select: { id: true, thumb: true },
+              },
+            },
+          },
+        },
+        // Latest followed first, followingId breaks ties
+        orderBy: [{ createdAt: 'desc' }, { followingId: 'desc' }],
+        ...toSkipTake(pagination),
+      }),
+    ],
+    { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+  );
+
+  const data = rows.map(({ following: { _count, ...user } }) => ({
+    ...user,
+    recipesCount: _count.recipes,
+    isFollowing: true,
+  }));
+
+  return paginate(data, total, pagination);
+};

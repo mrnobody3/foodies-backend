@@ -52,3 +52,108 @@ registry.registerPath({
     404: { description: 'User not found' },
   },
 });
+
+const UserProfileSchema = registry.register(
+  'UserProfile',
+  z.object({
+    id: z.string(),
+    name: z.string(),
+    email: z.string(),
+    avatar: z.string().nullable(),
+    recipesCount: z.number().int(),
+    followersCount: z.number().int(),
+    isFollowing: z.boolean(),
+  }),
+);
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/users/{userId}',
+  tags: ['Users'],
+  summary: 'Get profile of a user',
+  description:
+    'Public profile of another user (or own) with recipes and followers counts. isFollowing shows whether the current user follows this profile.',
+  security: [{ bearerAuth: [] }],
+  request: {
+    params: userIdParamsSchema,
+  },
+  responses: {
+    200: {
+      description: 'User profile',
+      content: { 'application/json': { schema: UserProfileSchema } },
+    },
+    400: { description: 'Invalid user id' },
+    401: { description: 'Not authorized' },
+    404: { description: 'User not found' },
+  },
+});
+
+const CurrentUserSchema = registry.register(
+  'CurrentUser',
+  z.object({
+    id: z.string(),
+    name: z.string(),
+    email: z.string(),
+    avatar: z.string().nullable(),
+    recipesCount: z.number().int(),
+    favoritesCount: z.number().int(),
+    followersCount: z.number().int(),
+    followingCount: z.number().int(),
+  }),
+);
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/users/current',
+  tags: ['Users'],
+  summary: 'Get current user',
+  description:
+    'Profile of the authorized user with recipes, favorites, followers and following counts.',
+  security: [{ bearerAuth: [] }],
+  responses: {
+    200: {
+      description: 'Current user',
+      content: { 'application/json': { schema: CurrentUserSchema } },
+    },
+    401: { description: 'Not authorized' },
+  },
+});
+
+export const followingQuerySchema = paginationQuerySchema;
+
+export const UserCardSchema = registry.register(
+  'UserCard',
+  z.object({
+    id: z.string(),
+    name: z.string(),
+    avatar: z.string().nullable(),
+    recipesCount: z.number().int(),
+    recipes: z.array(z.object({ id: z.string(), thumb: z.string() })),
+    isFollowing: z.boolean(),
+  }),
+);
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/users/following',
+  tags: ['Users'],
+  summary: 'Get users the current user follows',
+  description:
+    'Users followed by the authorized user, latest followed first, with server-side pagination. recipes has up to 4 latest recipes with a photo.',
+  security: [{ bearerAuth: [] }],
+  request: {
+    query: followingQuerySchema,
+  },
+  responses: {
+    200: {
+      description: 'A page of followed users (data is empty if none)',
+      content: {
+        'application/json': {
+          schema: paginatedResponseSchema(UserCardSchema),
+        },
+      },
+    },
+    400: { description: 'Invalid pagination params' },
+    401: { description: 'Not authorized' },
+  },
+});
