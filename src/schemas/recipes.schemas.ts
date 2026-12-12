@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { registry } from '../openapi.ts';
 import { objectIdSchema } from './common.schemas.ts';
+import { paginationQuerySchema } from './pagination.schemas.ts';
 
 const objectId = objectIdSchema;
 
@@ -11,10 +12,12 @@ const optionalObjectId = z.preprocess(
   objectId.optional(),
 );
 
+// GET /recipes: filters by id + shared server-side pagination (?page=1&limit=9)
 export const recipeFiltersQuerySchema = z.object({
   category: optionalObjectId,
   ingredient: optionalObjectId,
   area: optionalObjectId,
+  ...paginationQuerySchema.shape,
 });
 
 export const recipeIdParamsSchema = z.object({
