@@ -1,7 +1,7 @@
 import { Router } from 'express';
 
 import authenticate from '../middlewares/authenticate.ts';
-import { HttpError } from '../helpers/HttpError.ts';
+import { validate } from '../middlewares/validate.ts';
 import { FavoriteParamsSchema } from '../schemas/favorites.schema.ts';
 import {
   addFavorite,
@@ -13,26 +13,14 @@ const favoritesRouter = Router();
 favoritesRouter.post(
   '/:recipeId/favorites',
   authenticate,
-  (req, _res, next) => {
-    if (!FavoriteParamsSchema.safeParse(req.params).success) {
-      return next(new HttpError(400, 'Invalid recipe ID'));
-    }
-
-    next();
-  },
+  validate('params', FavoriteParamsSchema),
   addFavorite,
 );
 
 favoritesRouter.delete(
   '/:recipeId/favorites',
   authenticate,
-  (req, _res, next) => {
-    if (!FavoriteParamsSchema.safeParse(req.params).success) {
-      return next(new HttpError(400, 'Invalid recipe ID'));
-    }
-
-    next();
-  },
+  validate('params', FavoriteParamsSchema),
   removeFavorite,
 );
 
