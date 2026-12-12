@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import {
   getCurrent,
+  getUserById,
   getFollowing,
   getUserById,
   getUserRecipes,
@@ -78,6 +79,12 @@ usersRouter.delete(
   validate('params', userIdParamsSchema),
   validate('body', followedUserIdParamsSchema),
   unfollowUser,
+);
+usersRouter.get(
+  '/:userId',
+  authenticate,
+  validate('params', userIdParamsSchema),
+  getUserById,
 );
 
 // Keep /:userId last: static paths (/current, /following) go above it
