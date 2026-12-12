@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import {
+  getCurrent,
   getUserById,
   getUserRecipes,
   updateAvatar,
@@ -13,6 +14,8 @@ import {
 import { uploadSingleImage } from '../middlewares/upload.ts';
 
 const usersRouter = Router();
+
+usersRouter.get('/current', authenticate, getCurrent);
 
 usersRouter.get(
   '/:userId/recipes',
