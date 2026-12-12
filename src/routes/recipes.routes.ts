@@ -8,7 +8,6 @@ import {
 } from '../controllers/recipes.controller.ts';
 import authenticate from '../middlewares/authenticate.ts';
 import { validate } from '../middlewares/validate.ts';
-import authenticate from '../middlewares/authenticate.ts';
 import { uploadSingleImage } from '../middlewares/upload.ts';
 import {
   popularRecipesQuerySchema,
@@ -33,6 +32,7 @@ recipesRouter.post(
   uploadSingleImage('thumb'),
   validate('body', createRecipeSchema),
   createRecipe,
+);
 recipesRouter.delete(
   '/:id',
   authenticate,

@@ -44,6 +44,8 @@ export const createRecipe = async (req: Request, res: Response) => {
   const recipe = await createRecipeService(req.user!.id, body, req.file);
 
   res.status(201).json(recipe);
+};
+
 export const deleteRecipe = async (req: Request, res: Response) => {
   const { id } = res.locals.params as RecipeIdParams;
 

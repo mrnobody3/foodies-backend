@@ -103,6 +103,8 @@ registry.registerPath({
     },
     401: { description: 'Not authorized' },
     413: { description: 'File is too large (max 5 MB)' },
+  },
+});
 registry.registerPath({
   method: 'delete',
   path: '/api/recipes/{id}',

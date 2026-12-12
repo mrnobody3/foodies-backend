@@ -193,6 +193,7 @@ export const createRecipe = async (
   }
 
   return getRecipeById(id);
+};
 /**
  * Deletes a recipe owned by `userId`.
  * recipe_ingredients and favorites rows are removed by the DB (ON DELETE
