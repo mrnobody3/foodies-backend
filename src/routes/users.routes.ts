@@ -3,6 +3,7 @@ import {
   getUserRecipes,
   updateAvatar,
   getCurrent,
+  getUserById,
   getFollowing,
   getFollowers,
 } from '../controllers/users.controller.ts';
@@ -49,6 +50,13 @@ usersRouter.get(
   validate('params', userIdParamsSchema),
   validate('query', followersQuerySchema),
   getFollowers,
+);
+
+usersRouter.get(
+  '/:userId',
+  authenticate,
+  validate('params', userIdParamsSchema),
+  getUserById,
 );
 
 export default usersRouter;

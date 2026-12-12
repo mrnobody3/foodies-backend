@@ -10,7 +10,7 @@ import {
   createUser,
 } from './helpers/fixtures.ts';
 
-const followingUrl = '/api/users/following';
+const followingUrl = (userId: string) => `/api/users/${userId}/following`;
 
 type FollowingPage = {
   total: number;
@@ -23,7 +23,7 @@ const follow = (followerId: string, followingId: string, createdAt?: Date) =>
 const minutesAgo = (minutes: number) =>
   new Date(Date.now() - minutes * 60 * 1000);
 
-describe('GET /api/users/following', () => {
+describe('GET /api/users/:userId/following', () => {
   it('returns followed users, latest followed first', async () => {
     const user = await createUser('Current');
     const first = await createUser('First');
@@ -35,7 +35,7 @@ describe('GET /api/users/following', () => {
     await follow(user.id, second.id, minutesAgo(5));
 
     const response = await request(app)
-      .get(followingUrl)
+      .get(followingUrl(user.id))
       .set(await authHeader(user.id));
 
     expect(response.status).toBe(200);
@@ -85,7 +85,7 @@ describe('GET /api/users/following', () => {
     await follow(user.id, chef.id);
 
     const response = await request(app)
-      .get(followingUrl)
+      .get(followingUrl(user.id))
       .set(await authHeader(user.id));
 
     expect(response.status).toBe(200);
@@ -109,7 +109,7 @@ describe('GET /api/users/following', () => {
     }
 
     const response = await request(app)
-      .get(followingUrl)
+      .get(followingUrl(user.id))
       .query({ page: 2, limit: 2 })
       .set(await authHeader(user.id));
 
@@ -130,7 +130,7 @@ describe('GET /api/users/following', () => {
     await follow(fan.id, user.id);
 
     const response = await request(app)
-      .get(followingUrl)
+      .get(followingUrl(user.id))
       .set(await authHeader(user.id));
 
     expect(response.status).toBe(200);
@@ -143,13 +143,29 @@ describe('GET /api/users/following', () => {
     });
   });
 
+  it('returns the specified user’s following list to another user', async () => {
+    const viewer = await createUser();
+    const user = await createUser();
+    const target = await createUser();
+    await follow(user.id, target.id);
+
+    const response = await request(app)
+      .get(followingUrl(user.id))
+      .set(await authHeader(viewer.id));
+
+    expect(response.status).toBe(200);
+    expect((response.body as FollowingPage).data.map(({ id }) => id)).toEqual([
+      target.id,
+    ]);
+  });
+
   it('returns an empty page past the end', async () => {
     const user = await createUser();
     const other = await createUser();
     await follow(user.id, other.id);
 
     const response = await request(app)
-      .get(followingUrl)
+      .get(followingUrl(user.id))
       .query({ page: 3 })
       .set(await authHeader(user.id));
 
@@ -173,7 +189,7 @@ describe('GET /api/users/following', () => {
     });
 
     const response = await request(app)
-      .get(followingUrl)
+      .get(followingUrl(user.id))
       .set(await authHeader(user.id));
 
     expect(response.status).toBe(200);
@@ -186,7 +202,7 @@ describe('GET /api/users/following', () => {
     const user = await createUser();
 
     const response = await request(app)
-      .get(followingUrl)
+      .get(followingUrl(user.id))
       .query({ limit: 0 })
       .set(await authHeader(user.id));
 
@@ -194,7 +210,8 @@ describe('GET /api/users/following', () => {
   });
 
   it('returns 401 without a token', async () => {
-    const response = await request(app).get(followingUrl);
+    const user = await createUser();
+    const response = await request(app).get(followingUrl(user.id));
 
     expect(response.status).toBe(401);
   });
