@@ -1,21 +1,18 @@
 import type { Request, Response } from 'express';
+import type { z } from 'zod';
 
 import { HttpError } from '../helpers/HttpError.ts';
 import * as favoritesService from '../services/favorites.service.ts';
+import type { FavoriteParamsSchema } from '../schemas/favorites.schema.ts';
 
-type FavoriteParams = {
-  recipeId: string;
-};
+type FavoriteParams = z.infer<typeof FavoriteParamsSchema>;
 
-export const addFavorite = async (
-  req: Request<FavoriteParams>,
-  res: Response,
-) => {
+export const addFavorite = async (req: Request, res: Response) => {
   if (!req.user) {
     throw new HttpError(401, 'Not authorized');
   }
 
-  const { recipeId } = req.params;
+  const { recipeId } = res.locals.params as FavoriteParams;
 
   const result = await favoritesService.addFavorite(req.user.id, recipeId);
 
@@ -25,15 +22,14 @@ export const addFavorite = async (
   });
 };
 
-export const removeFavorite = async (
-  req: Request<FavoriteParams>,
-  res: Response,
-) => {
+export const removeFavorite = async (req: Request, res: Response) => {
   if (!req.user) {
     throw new HttpError(401, 'Not authorized');
   }
 
-  await favoritesService.removeFavorite(req.user.id, req.params.recipeId);
+  const { recipeId } = res.locals.params as FavoriteParams;
+
+  await favoritesService.removeFavorite(req.user.id, recipeId);
 
   res.status(204).end();
 };
