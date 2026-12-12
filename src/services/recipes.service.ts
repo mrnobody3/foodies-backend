@@ -1,8 +1,17 @@
 import prisma from '../../prisma/client.ts';
 import { Prisma } from '../../generated/prisma/client.ts';
-import { deleteImage } from '../helpers/cloudinary.ts';
+import type {
+  CreateRecipeBody,
+  RecipeFiltersQuery,
+} from '../schemas/recipes.schemas.ts';
 import { HttpError } from '../helpers/HttpError.ts';
-import type { RecipeFiltersQuery } from '../schemas/recipes.schemas.ts';
+import { generateId } from '../helpers/generateId.ts';
+import {
+  CLOUDINARY_FOLDERS,
+  deleteImage,
+  uploadImage,
+  type UploadedImage,
+} from '../helpers/cloudinary.ts';
 
 // Fields of a recipe card in lists
 const recipeCardSelect = {
@@ -120,6 +129,71 @@ export const getPopularRecipes = async (limit: number) => {
   return { data: [...popular, ...fillers] };
 };
 
+// ---------- Create ----------
+
+const assertRecipeRefsExist = async ({
+  category,
+  area,
+  ingredients,
+}: CreateRecipeBody) => {
+  const ingredientIds = ingredients.map(({ id }) => id);
+
+  const [foundCategory, foundArea, ingredientsCount] = await Promise.all([
+    prisma.category.findUnique({
+      where: { id: category },
+      select: { id: true },
+    }),
+    prisma.area.findUnique({ where: { id: area }, select: { id: true } }),
+    prisma.ingredient.count({ where: { id: { in: ingredientIds } } }),
+  ]);
+
+  if (!foundCategory) throw new HttpError(400, 'Category not found');
+  if (!foundArea) throw new HttpError(400, 'Area not found');
+  if (ingredientsCount !== ingredientIds.length) {
+    throw new HttpError(400, 'Some ingredients not found');
+  }
+};
+
+export const createRecipe = async (
+  ownerId: string,
+  body: CreateRecipeBody,
+  file?: Express.Multer.File,
+) => {
+  await assertRecipeRefsExist(body);
+
+  const image: UploadedImage | null = file
+    ? await uploadImage(file.buffer, CLOUDINARY_FOLDERS.recipes)
+    : null;
+
+  const { category, area, ingredients, ...fields } = body;
+  const id = generateId();
+
+  try {
+    await prisma.recipe.create({
+      data: {
+        id,
+        ...fields,
+        thumb: image?.url ?? null,
+        thumbId: image?.publicId ?? null,
+        ownerId,
+        categoryId: category,
+        areaId: area,
+        ingredients: {
+          create: ingredients.map(({ id: ingredientId, measure }) => ({
+            ingredientId,
+            measure,
+          })),
+        },
+      },
+      select: { id: true },
+    });
+  } catch (error) {
+    if (image) await deleteImage(image.publicId);
+    throw error;
+  }
+
+  return getRecipeById(id);
+};
 /**
  * Deletes a recipe owned by `userId`.
  * recipe_ingredients and favorites rows are removed by the DB (ON DELETE
