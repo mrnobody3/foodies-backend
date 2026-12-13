@@ -1,7 +1,6 @@
 import { Router } from 'express';
 import {
   getCurrent,
-  getUserById,
   getFollowing,
   getUserById,
   getUserRecipes,
