@@ -256,8 +256,8 @@ describe('GET /api/users/:userId/following', () => {
       .set(await authHeader(viewer.id));
 
     expect(response.status).toBe(200);
-    expect((response.body as FollowingPage).data.map(({ id }) => id)).toEqual([
-      target.id,
+    expect((response.body as FollowingPage).data).toMatchObject([
+      { id: target.id, isFollowing: false },
     ]);
   });
 

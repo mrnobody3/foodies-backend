@@ -58,7 +58,7 @@ export const getFollowing = async (req: Request, res: Response) => {
   const pagination = res.locals.query as PaginationQuery;
 
   const { userId } = res.locals.params as UserIdParams;
-  const result = await listFollowing(userId, pagination);
+  const result = await listFollowing(userId, req.user!.id, pagination);
 
   res.status(200).json(result);
 };
@@ -67,7 +67,7 @@ export const getFollowers = async (req: Request, res: Response) => {
   const pagination = res.locals.query as PaginationQuery;
 
   const { userId } = res.locals.params as UserIdParams;
-  const result = await listFollowers(userId, pagination);
+  const result = await listFollowers(userId, req.user!.id, pagination);
 
   res.status(200).json(result);
 };

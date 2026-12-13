@@ -147,45 +147,50 @@ export const updateUserAvatar = async (
   return uploaded.url;
 };
 
-const listFollowRelationships = async (
-  currentUserId: string,
-  pagination: PaginationQuery,
-  type: 'following' | 'followers',
-) => {
-  let where: Prisma.FollowerWhereInput;
+const userCardSelect = (viewerId: string) =>
+  ({
+    id: true,
+    name: true,
+    avatar: true,
+    _count: { select: { recipes: true } },
+    // Card shows up to 4 latest photos, so recipes without a photo are skipped
+    recipes: {
+      where: { thumb: { not: null } },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: 4,
+      select: { id: true, thumb: true },
+    },
+    // Empty unless the viewer follows this user
+    followers: {
+      where: { followerId: viewerId },
+      select: { followerId: true },
+      take: 1,
+    },
+  }) satisfies Prisma.UserSelect;
 
-  if (type === 'following') {
-    where = {
-      followerId: currentUserId,
-    } satisfies Prisma.FollowerWhereInput;
-  } else {
-    where = {
-      followingId: currentUserId,
-    } satisfies Prisma.FollowerWhereInput;
-  }
+type UserCardRow = Prisma.UserGetPayload<{
+  select: ReturnType<typeof userCardSelect>;
+}>;
+
+const toUserCard = ({ _count, followers, ...user }: UserCardRow) => ({
+  ...user,
+  recipesCount: _count.recipes,
+  isFollowing: followers.length > 0,
+});
+
+export const listFollowing = async (
+  userId: string,
+  viewerId: string,
+  pagination: PaginationQuery,
+) => {
+  const where = { followerId: userId } satisfies Prisma.FollowerWhereInput;
 
   const [total, rows] = await prisma.$transaction(
     [
       prisma.follower.count({ where }),
       prisma.follower.findMany({
         where,
-        select: {
-          following: {
-            select: {
-              id: true,
-              name: true,
-              avatar: true,
-              _count: { select: { recipes: true } },
-              // Card shows up to 4 latest photos, so recipes without a photo are skipped
-              recipes: {
-                where: { thumb: { not: null } },
-                orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-                take: 4,
-                select: { id: true, thumb: true },
-              },
-            },
-          },
-        },
+        select: { following: { select: userCardSelect(viewerId) } },
         // Latest followed first, followingId breaks ties
         orderBy: [{ createdAt: 'desc' }, { followingId: 'desc' }],
         ...toSkipTake(pagination),
@@ -194,27 +199,35 @@ const listFollowRelationships = async (
     { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
   );
 
-  const data = rows.map(({ following: { _count, ...user } }) => ({
-    ...user,
-    recipesCount: _count.recipes,
-    isFollowing: true,
-  }));
+  const data = rows.map(({ following }) => toUserCard(following));
 
   return paginate(data, total, pagination);
 };
 
-export const listFollowing = async (
-  currentUserId: string,
-  pagination: PaginationQuery,
-) => {
-  return listFollowRelationships(currentUserId, pagination, 'following');
-};
-
 export const listFollowers = async (
-  currentUserId: string,
+  userId: string,
+  viewerId: string,
   pagination: PaginationQuery,
 ) => {
-  return listFollowRelationships(currentUserId, pagination, 'followers');
+  const where = { followingId: userId } satisfies Prisma.FollowerWhereInput;
+
+  const [total, rows] = await prisma.$transaction(
+    [
+      prisma.follower.count({ where }),
+      prisma.follower.findMany({
+        where,
+        select: { follower: { select: userCardSelect(viewerId) } },
+        // Latest follower first, followerId breaks ties
+        orderBy: [{ createdAt: 'desc' }, { followerId: 'desc' }],
+        ...toSkipTake(pagination),
+      }),
+    ],
+    { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+  );
+
+  const data = rows.map(({ follower }) => toUserCard(follower));
+
+  return paginate(data, total, pagination);
 };
 
 export const createFollower = async (currentUserId: string, userId: string) => {

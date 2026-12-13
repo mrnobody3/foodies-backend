@@ -25,13 +25,6 @@ const usersRouter = Router();
 usersRouter.get('/current', authenticate, getCurrent);
 
 usersRouter.get(
-  '/following',
-  authenticate,
-  validate('query', followingQuerySchema),
-  getFollowing,
-);
-
-usersRouter.get(
   '/:userId/recipes',
   authenticate,
   validate('params', userIdParamsSchema),
@@ -46,8 +39,6 @@ usersRouter.patch(
   uploadSingleImage('avatar'),
   updateAvatar,
 );
-
-usersRouter.get('/current', authenticate, getCurrent);
 
 usersRouter.get(
   '/:userId/following',
@@ -80,12 +71,6 @@ usersRouter.delete(
   validate('body', followedUserIdParamsSchema),
   unfollowUser,
 );
-usersRouter.get(
-  '/:userId',
-  authenticate,
-  validate('params', userIdParamsSchema),
-  getUserById,
-);
 
 // Keep /:userId last: static paths (/current, /following) go above it
 usersRouter.get(
@@ -94,4 +79,5 @@ usersRouter.get(
   validate('params', userIdParamsSchema),
   getUserById,
 );
+
 export default usersRouter;
