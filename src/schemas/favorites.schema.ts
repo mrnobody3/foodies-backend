@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { registry } from '../openapi.ts';
+import { objectIdSchema } from './common.schemas.ts';
 import {
   paginationQuerySchema,
   paginatedResponseSchema,

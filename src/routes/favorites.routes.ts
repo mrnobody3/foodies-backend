@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { validate } from '../middlewares/validate.ts';
 import {
   FavoriteParamsSchema,
+  FavoritesQuerySchema,
   FavoritesStatusBodySchema,
 } from '../schemas/favorites.schema.ts';
 import authenticate from '../middlewares/authenticate.ts';
