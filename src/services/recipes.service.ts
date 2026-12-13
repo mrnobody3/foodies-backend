@@ -5,6 +5,7 @@ import type {
   RecipeFiltersQuery,
 } from '../schemas/recipes.schemas.ts';
 import { HttpError } from '../helpers/HttpError.ts';
+import { paginate, toSkipTake } from '../helpers/pagination.ts';
 import { generateId } from '../helpers/generateId.ts';
 import {
   CLOUDINARY_FOLDERS,
@@ -46,6 +47,8 @@ export const listRecipes = async ({
   category,
   ingredient,
   area,
+  page,
+  limit,
 }: RecipeFiltersQuery) => {
   const where: Prisma.RecipeWhereInput = {
     categoryId: category,
@@ -65,12 +68,13 @@ export const listRecipes = async ({
         select: recipeCardSelect,
         // Stable order: by title, then by id for equal titles
         orderBy: [{ title: 'asc' }, { id: 'asc' }],
+        ...toSkipTake({ page, limit }),
       }),
     ],
     { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
   );
 
-  return { total, data };
+  return paginate(data, total, { page, limit });
 };
 
 export const getRecipeById = async (id: string) => {
