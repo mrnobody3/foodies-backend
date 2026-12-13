@@ -165,6 +165,26 @@ const seed = async (): Promise<void> => {
     })
   ).count;
 
+  // 8. Favorites
+  const favorites = readCsv('8_favorites.csv').map((r) => ({
+    userId: r.user_id,
+    recipeId: r.recipe_id,
+    createdAt: new Date(r.created_at),
+  }));
+  inserted.favorites = (
+    await prisma.favorite.createMany({ data: favorites, skipDuplicates: true })
+  ).count;
+
+  // 9. Followers
+  const followers = readCsv('9_followers.csv').map((r) => ({
+    followerId: r.follower_id,
+    followingId: r.following_id,
+    createdAt: new Date(r.created_at),
+  }));
+  inserted.followers = (
+    await prisma.follower.createMany({ data: followers, skipDuplicates: true })
+  ).count;
+
   const totals: Record<string, number> = {
     areas: await prisma.area.count(),
     categories: await prisma.category.count(),
@@ -173,6 +193,8 @@ const seed = async (): Promise<void> => {
     testimonials: await prisma.testimonial.count(),
     recipes: await prisma.recipe.count(),
     recipe_ingredients: await prisma.recipeIngredient.count(),
+    favorites: await prisma.favorite.count(),
+    followers: await prisma.follower.count(),
   };
 
   console.table(
