@@ -1,12 +1,15 @@
 import { Router } from 'express';
 import { validate } from '../middlewares/validate.ts';
-import { FavoritesQuerySchema } from '../schemas/favorites.schema.ts';
-
+import {
+  FavoriteParamsSchema,
+  FavoritesQuerySchema,
+  FavoritesStatusBodySchema,
+} from '../schemas/favorites.schema.ts';
 import authenticate from '../middlewares/authenticate.ts';
-import { FavoriteParamsSchema } from '../schemas/favorites.schema.ts';
 import {
   addFavorite,
   removeFavorite,
+  getFavoritesStatus,
   getFavorites,
 } from '../controllers/favorites.controller.ts';
 
@@ -17,6 +20,13 @@ favoritesRouter.get(
   authenticate,
   validate('query', FavoritesQuerySchema),
   getFavorites,
+);
+
+favoritesRouter.post(
+  '/favorites/status',
+  authenticate,
+  validate('body', FavoritesStatusBodySchema),
+  getFavoritesStatus,
 );
 
 favoritesRouter.post(

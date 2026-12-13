@@ -84,3 +84,28 @@ export const listFavorites = async (
 
   return paginate(data, total, { page, limit });
 };
+
+export const getFavoritesStatus = async (
+  userId: string,
+  recipeIds: string[],
+): Promise<Record<string, boolean>> => {
+  const uniqueIds = [...new Set(recipeIds)];
+
+  const favorites = await prisma.favorite.findMany({
+    where: {
+      userId,
+      recipeId: {
+        in: uniqueIds,
+      },
+    },
+    select: {
+      recipeId: true,
+    },
+  });
+
+  const favoriteIds = new Set(favorites.map(({ recipeId }) => recipeId));
+
+  return Object.fromEntries(
+    uniqueIds.map((recipeId) => [recipeId, favoriteIds.has(recipeId)]),
+  );
+};

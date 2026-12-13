@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { registry } from '../openapi.ts';
+import { objectIdSchema } from './common.schemas.ts';
 import {
   paginationQuerySchema,
   paginatedResponseSchema,
@@ -119,5 +120,46 @@ registry.registerPath({
     401: {
       description: 'Unauthorized',
     },
+  },
+});
+
+export const FavoritesStatusBodySchema = z.object({
+  recipeIds: z.array(objectIdSchema).min(1).max(100),
+});
+
+export type FavoritesStatusBody = z.infer<typeof FavoritesStatusBodySchema>;
+
+const FavoritesStatusResponseSchema = registry.register(
+  'FavoritesStatusResponse',
+  z.record(z.string(), z.boolean()),
+);
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/recipes/favorites/status',
+  tags: ['Recipes'],
+  summary: 'Get favorite statuses for multiple recipes',
+  security: [{ bearerAuth: [] }],
+  request: {
+    body: {
+      required: true,
+      content: {
+        'application/json': {
+          schema: FavoritesStatusBodySchema,
+        },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Favorite status for each requested recipe',
+      content: {
+        'application/json': {
+          schema: FavoritesStatusResponseSchema,
+        },
+      },
+    },
+    400: { description: 'Invalid recipe IDs' },
+    401: { description: 'Unauthorized' },
   },
 });
