@@ -4,13 +4,16 @@ import {
   getPopular,
   getRecipe,
   getRecipes,
+  createRecipe,
 } from '../controllers/recipes.controller.ts';
 import authenticate from '../middlewares/authenticate.ts';
 import { validate } from '../middlewares/validate.ts';
+import { uploadSingleImage } from '../middlewares/upload.ts';
 import {
   popularRecipesQuerySchema,
   recipeFiltersQuerySchema,
   recipeIdParamsSchema,
+  createRecipeSchema,
 } from '../schemas/recipes.schemas.ts';
 
 const recipesRouter = Router();
@@ -23,6 +26,13 @@ recipesRouter.get(
   getPopular,
 );
 recipesRouter.get('/:id', validate('params', recipeIdParamsSchema), getRecipe);
+recipesRouter.post(
+  '/',
+  authenticate,
+  uploadSingleImage('thumb'),
+  validate('body', createRecipeSchema),
+  createRecipe,
+);
 recipesRouter.delete(
   '/:id',
   authenticate,

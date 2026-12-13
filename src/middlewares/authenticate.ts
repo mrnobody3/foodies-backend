@@ -33,10 +33,18 @@ const authenticate = async (
 
     const user = await prisma.user.findUnique({
       where: { id: payload.id },
-      select: { id: true },
+      select: { id: true, tokensValidAfter: true },
     });
 
     if (!user) {
+      return next(new HttpError(401, 'Not authorized'));
+    }
+
+    // Tokens issued before the last logout are no longer valid.
+    if (
+      user.tokensValidAfter &&
+      (payload.iat ?? 0) * 1000 < user.tokensValidAfter.getTime()
+    ) {
       return next(new HttpError(401, 'Not authorized'));
     }
 

@@ -1,16 +1,15 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
-import jwt from 'jsonwebtoken';
 
 import app from '../app.ts';
 import prisma from '../prisma/client.ts';
 import { generateId } from '../src/helpers/generateId.ts';
-import { env } from '../src/config/env.ts';
-
-const signAccessToken = (id: string) =>
-  jwt.sign({ id, type: 'access' }, env.JWT_SECRET, {
-    expiresIn: env.JWT_ACCESS_EXPIRES_IN,
-  });
+import {
+  authHeader,
+  createRecipe,
+  createRecipeRefs,
+  createUser,
+} from './helpers/fixtures.ts';
 
 const favoriteRoute = (recipeId: string) =>
   `/api/recipes/${recipeId}/favorites`;
@@ -19,64 +18,28 @@ describe('Favorites API', () => {
   let userId: string;
   let otherUserId: string;
   let recipeId: string;
-  let accessToken: string;
+  let headers: Awaited<ReturnType<typeof authHeader>>;
 
   beforeEach(async () => {
-    const user = await prisma.user.create({
-      data: {
-        id: generateId(),
-        name: 'Favorites Test User',
-        email: 'favorites@test.com',
-        password: 'test_password_hash',
-      },
-    });
+    const user = await createUser('Favorites Test User');
+    const otherUser = await createUser('Other User');
+    const refs = await createRecipeRefs();
 
-    const otherUser = await prisma.user.create({
-      data: {
-        id: generateId(),
-        name: 'Other User',
-        email: 'other@test.com',
-        password: 'test_password_hash',
-      },
-    });
-
-    const category = await prisma.category.create({
-      data: {
-        id: generateId(),
-        name: `Category-${generateId()}`,
-      },
-    });
-
-    const area = await prisma.area.create({
-      data: {
-        id: generateId(),
-        name: `Area-${generateId()}`,
-      },
-    });
-
-    const recipe = await prisma.recipe.create({
-      data: {
-        id: generateId(),
-        title: 'Test Recipe',
-        description: 'Test description',
-        instructions: 'Test instructions',
-        time: 30,
-        ownerId: otherUser.id,
-        categoryId: category.id,
-        areaId: area.id,
-      },
+    const recipe = await createRecipe(otherUser.id, refs, {
+      title: 'Test Recipe',
     });
 
     userId = user.id;
     otherUserId = otherUser.id;
     recipeId = recipe.id;
-    accessToken = signAccessToken(userId);
+
+    headers = await authHeader(userId);
   });
 
   it('adds a recipe to favorites', async () => {
     const response = await request(app)
       .post(favoriteRoute(recipeId))
-      .set('Authorization', `Bearer ${accessToken}`);
+      .set(headers);
 
     expect(response.status).toBe(201);
     expect(response.body).toEqual({
@@ -100,7 +63,7 @@ describe('Favorites API', () => {
 
     const response = await request(app)
       .post(favoriteRoute(recipeId))
-      .set('Authorization', `Bearer ${accessToken}`);
+      .set(headers);
 
     expect(response.status).toBe(200);
 
@@ -113,13 +76,9 @@ describe('Favorites API', () => {
 
   it('prevents duplicates during concurrent requests', async () => {
     const [first, second] = await Promise.all([
-      request(app)
-        .post(favoriteRoute(recipeId))
-        .set('Authorization', `Bearer ${accessToken}`),
+      request(app).post(favoriteRoute(recipeId)).set(headers),
 
-      request(app)
-        .post(favoriteRoute(recipeId))
-        .set('Authorization', `Bearer ${accessToken}`),
+      request(app).post(favoriteRoute(recipeId)).set(headers),
     ]);
 
     expect([first.status, second.status].sort()).toEqual([200, 201]);
@@ -138,7 +97,7 @@ describe('Favorites API', () => {
 
     const response = await request(app)
       .delete(favoriteRoute(recipeId))
-      .set('Authorization', `Bearer ${accessToken}`);
+      .set(headers);
 
     expect(response.status).toBe(204);
 
@@ -156,11 +115,11 @@ describe('Favorites API', () => {
 
     const first = await request(app)
       .delete(favoriteRoute(recipeId))
-      .set('Authorization', `Bearer ${accessToken}`);
+      .set(headers);
 
     const second = await request(app)
       .delete(favoriteRoute(recipeId))
-      .set('Authorization', `Bearer ${accessToken}`);
+      .set(headers);
 
     expect(first.status).toBe(204);
     expect(second.status).toBe(204);
@@ -176,7 +135,7 @@ describe('Favorites API', () => {
 
     const response = await request(app)
       .delete(favoriteRoute(recipeId))
-      .set('Authorization', `Bearer ${accessToken}`);
+      .set(headers);
 
     expect(response.status).toBe(204);
 
@@ -198,7 +157,7 @@ describe('Favorites API', () => {
     async (method) => {
       const response = await request(app)
         [method](favoriteRoute(generateId()))
-        .set('Authorization', `Bearer ${accessToken}`);
+        .set(headers);
 
       expect(response.status).toBe(404);
     },
@@ -209,7 +168,7 @@ describe('Favorites API', () => {
     async (method) => {
       const response = await request(app)
         [method](favoriteRoute('invalid-id'))
-        .set('Authorization', `Bearer ${accessToken}`);
+        .set(headers);
 
       expect(response.status).toBe(400);
     },

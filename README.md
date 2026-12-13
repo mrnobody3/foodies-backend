@@ -129,6 +129,30 @@ npm run db:seed        # те саме, що npx prisma db seed
 
 Індекси: усі FK-колонки (`recipes.categoryId/areaId/ownerId`, `recipe_ingredients.ingredientId`, `favorites.recipeId`, `followers.followingId`, `testimonials.ownerId`). Популярність рецептів рахується як кількість записів у `favorites`.
 
+## Завантаження зображень
+
+Фото рецептів і аватари зберігаються в **Cloudinary** (змінні `CLOUDINARY_*`).
+Окремого ендпоінта для завантаження немає: файл приходить разом з даними у `multipart/form-data`.
+
+| Крок | Де                                                           | Що робить                                                                                                                  |
+| ---- | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| 1    | `authenticate`                                               | без токена — 401, файл навіть не читається                                                                                 |
+| 2    | `uploadSingleImage('<поле>')` (`src/middlewares/upload.ts`)  | 1 файл у пам'ять (`req.file.buffer`); тільки jpeg / png / webp (інакше 400), до 5 МБ (інакше 413); файл необов'язковий     |
+| 3    | `assertValidImage(file)` (`src/helpers/assertValidImage.ts`) | перевіряє справжній вміст (sharp): файл декодується і формат збігається з MIME, інакше 400                                 |
+| 4    | `uploadImage(buffer, folder)` (`src/helpers/cloudinary.ts`)  | вантажить у `foodies/recipes` або `foodies/avatars`, ширина до 1200px; повертає `{ url, publicId }`; збій Cloudinary — 502 |
+| 5    | сервіс                                                       | зберігає `url` (віддається клієнту) і `publicId` (`thumbId` / `avatarId`, щоб потім видалити файл)                         |
+| 6    | `deleteImage(publicId)`                                      | якщо запис у БД не вдався — фото видаляється; помилки видалення тільки логуються                                           |
+
+```ts
+router.post(
+  '/',
+  authenticate,
+  uploadSingleImage('thumb'),
+  validate('body', schema),
+  controller,
+);
+```
+
 ## Змінні середовища
 
 | Змінна               | Опис                                                                  | За замовчуванням |

@@ -1,5 +1,6 @@
 import { v2 as cloudinary, type UploadApiResponse } from 'cloudinary';
 import { env } from '../config/env.ts';
+import { HttpError } from './HttpError.ts';
 
 cloudinary.config({
   cloud_name: env.CLOUDINARY_CLOUD_NAME,
@@ -18,6 +19,10 @@ export interface UploadedImage {
   publicId: string;
 }
 
+/**
+ * Uploads an image from memory (multer memoryStorage → req.file.buffer).
+ * Large photos are limited to 1200px wide and served in an optimal format.
+ */
 export const uploadImage = (
   buffer: Buffer,
   folder: string,
@@ -33,11 +38,8 @@ export const uploadImage = (
       },
       (error, result?: UploadApiResponse) => {
         if (error || !result) {
-          reject(
-            new Error(error?.message ?? 'Cloudinary upload failed', {
-              cause: error,
-            }),
-          );
+          console.error('Cloudinary upload failed', error);
+          reject(new HttpError(502, 'Image upload failed. Please try again'));
           return;
         }
         resolve({ url: result.secure_url, publicId: result.public_id });
