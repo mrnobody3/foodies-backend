@@ -83,6 +83,40 @@ export const getUserProfile = async (userId: string, currentUserId: string) => {
   };
 };
 
+export const getCurrentUser = async (userId: string) => {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      avatar: true,
+      _count: {
+        select: {
+          recipes: true,
+          favorites: true,
+          followers: true,
+          following: true,
+        },
+      },
+    },
+  });
+
+  if (!user) {
+    throw new HttpError(401, 'Not authorized');
+  }
+
+  const { _count, ...profile } = user;
+
+  return {
+    ...profile,
+    recipesCount: _count.recipes,
+    favoritesCount: _count.favorites,
+    followersCount: _count.followers,
+    followingCount: _count.following,
+  };
+};
+
 export const updateUserAvatar = async (
   userId: string,
   file: Express.Multer.File,

@@ -1,5 +1,9 @@
 import type { Request, Response } from 'express';
-import { getUserProfile, listUserRecipes } from '../services/users.service.ts';
+import {
+  getCurrentUser,
+  getUserProfile,
+  listUserRecipes,
+} from '../services/users.service.ts';
 import type { PaginationQuery } from '../schemas/pagination.schemas.ts';
 import type { UserIdParams } from '../schemas/users.schemas.ts';
 import { HttpError } from '../helpers/HttpError.ts';
@@ -29,4 +33,10 @@ export const updateAvatar = async (req: Request, res: Response) => {
 
   const avatar = await updateUserAvatar(req.user!.id, req.file);
   res.status(200).json({ avatar });
+};
+
+export const getCurrent = async (req: Request, res: Response) => {
+  const user = await getCurrentUser(req.user!.id);
+
+  res.status(200).json(user);
 };
