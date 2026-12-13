@@ -2,7 +2,7 @@ import { Router } from 'express';
 import {
   getUserById,
   getUserRecipes,
-  updateAvatar
+  updateAvatar,
 } from '../controllers/users.controller.ts';
 import authenticate from '../middlewares/authenticate.ts';
 import { validate } from '../middlewares/validate.ts';
