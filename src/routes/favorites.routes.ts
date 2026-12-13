@@ -3,7 +3,6 @@ import { validate } from '../middlewares/validate.ts';
 import { FavoritesQuerySchema } from '../schemas/favorites.schema.ts';
 
 import authenticate from '../middlewares/authenticate.ts';
-import { validate } from '../middlewares/validate.ts';
 import { FavoriteParamsSchema } from '../schemas/favorites.schema.ts';
 import {
   addFavorite,
