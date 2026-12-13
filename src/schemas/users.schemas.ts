@@ -154,6 +154,7 @@ registry.registerPath({
 });
 
 export const followingQuerySchema = paginationQuerySchema;
+export const followersQuerySchema = paginationQuerySchema;
 
 export const UserCardSchema = registry.register(
   'UserCard',
@@ -169,13 +170,14 @@ export const UserCardSchema = registry.register(
 
 registry.registerPath({
   method: 'get',
-  path: '/api/users/following',
+  path: '/api/users/{userId}/following',
   tags: ['Users'],
-  summary: 'Get users the current user follows',
+  summary: 'Get users followed by a specific user',
   description:
-    'Users followed by the authorized user, latest followed first, with server-side pagination. recipes has up to 4 latest recipes with a photo.',
+    'Users followed by the specified user, latest followed first, with server-side pagination. recipes has up to 4 latest recipes with a photo.',
   security: [{ bearerAuth: [] }],
   request: {
+    params: userIdParamsSchema,
     query: followingQuerySchema,
   },
   responses: {
@@ -189,5 +191,94 @@ registry.registerPath({
     },
     400: { description: 'Invalid pagination params' },
     401: { description: 'Not authorized' },
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/users/{userId}/followers',
+  tags: ['Users'],
+  summary: 'Get users following a specific user',
+  description:
+    'Users following the specified user, latest followed first, with server-side pagination. recipes has up to 4 latest recipes with a photo.',
+  security: [{ bearerAuth: [] }],
+  request: {
+    params: userIdParamsSchema,
+    query: followersQuerySchema,
+  },
+  responses: {
+    200: {
+      description: 'A page of followers (data is empty if none)',
+      content: {
+        'application/json': {
+          schema: paginatedResponseSchema(UserCardSchema),
+        },
+      },
+    },
+    400: { description: 'Invalid pagination params' },
+    401: { description: 'Not authorized' },
+  },
+});
+
+export const followedUserIdParamsSchema = z.object({
+  followedUserId: objectId,
+});
+
+export type FollowedUserIdBody = z.infer<typeof followedUserIdParamsSchema>;
+
+registry.registerPath({
+  method: 'post',
+  path: '/api/users/{userId}/follow',
+  tags: ['Users'],
+  summary: 'Make user follow a specific user',
+  description:
+    'The authenticated user ID goes in the path; the user to follow goes in followedUserId.',
+  security: [{ bearerAuth: [] }],
+  request: {
+    params: userIdParamsSchema,
+    body: {
+      required: true,
+      content: {
+        'application/json': { schema: followedUserIdParamsSchema },
+      },
+    },
+  },
+  responses: {
+    201: {
+      description: 'User successfully followed',
+    },
+    400: { description: 'Invalid user ID or followed user ID' },
+    401: { description: 'Not authorized' },
+    403: { description: 'Path user ID does not match the authenticated user' },
+    404: { description: 'User not found' },
+    409: { description: 'Already following this user' },
+  },
+});
+
+registry.registerPath({
+  method: 'delete',
+  path: '/api/users/{userId}/unfollow',
+  tags: ['Users'],
+  summary: 'Make user unfollow a specific user',
+  description:
+    'The authenticated user ID goes in the path; the user to unfollow goes in followedUserId.',
+  security: [{ bearerAuth: [] }],
+  request: {
+    params: userIdParamsSchema,
+    body: {
+      required: true,
+      content: {
+        'application/json': { schema: followedUserIdParamsSchema },
+      },
+    },
+  },
+  responses: {
+    204: {
+      description: 'User successfully unfollowed',
+    },
+    400: { description: 'Invalid user ID or followed user ID' },
+    401: { description: 'Not authorized' },
+    403: { description: 'Path user ID does not match the authenticated user' },
+    404: { description: 'Follow relationship not found' },
   },
 });

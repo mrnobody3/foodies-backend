@@ -74,6 +74,34 @@ describe('PATCH /api/users/:userId/avatar', () => {
     expect(deleteImage).not.toHaveBeenCalled();
   });
 
+  it('rejects attempts to update another user’s avatar', async () => {
+    const user = await createUser();
+    const other = await createUser();
+
+    const response = await request(app)
+      .patch(avatarUrl(other.id))
+      .set(await authHeader(user.id))
+      .attach('avatar', await image(), 'avatar.png');
+
+    expect(response.status).toBe(403);
+    expect(uploadImage).not.toHaveBeenCalled();
+    expect(
+      await prisma.user.findUnique({ where: { id: other.id } }),
+    ).toMatchObject({ avatar: null });
+  });
+
+  it('rejects an invalid user ID', async () => {
+    const user = await createUser();
+
+    const response = await request(app)
+      .patch(avatarUrl('invalid-id'))
+      .set(await authHeader(user.id))
+      .attach('avatar', await image(), 'avatar.png');
+
+    expect(response.status).toBe(400);
+    expect(uploadImage).not.toHaveBeenCalled();
+  });
+
   it('replaces an existing uploaded avatar and removes the old image', async () => {
     const user = await createUser();
     await prisma.user.update({
