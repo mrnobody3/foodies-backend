@@ -3,6 +3,7 @@ import { HttpError } from '../helpers/HttpError.ts';
 import {
   deleteOwnRecipe,
   getPopularRecipes,
+  getRandomRecipeId,
   getRecipeById,
   listRecipes,
   createRecipe as createRecipeService,
@@ -10,6 +11,7 @@ import {
 import type {
   PopularRecipesQuery,
   RecipeFiltersQuery,
+  RandomRecipeQuery,
   RecipeIdParams,
   CreateRecipeBody,
 } from '../schemas/recipes.schemas.ts';
@@ -52,4 +54,15 @@ export const deleteRecipe = async (req: Request, res: Response) => {
   await deleteOwnRecipe(id, req.user!.id);
 
   res.status(204).end();
+};
+
+export const getRandomRecipe = async (_req: Request, res: Response) => {
+  const filters = res.locals.query as RandomRecipeQuery;
+  const recipe = await getRandomRecipeId(filters);
+
+  if (!recipe) {
+    throw new HttpError(404, 'No recipes match the filters');
+  }
+
+  res.status(200).json(recipe);
 };
