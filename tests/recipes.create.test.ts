@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import request from 'supertest';
+import sharp from 'sharp';
 
 import app from '../app.ts';
 import prisma from '../prisma/client.ts';
@@ -74,8 +75,14 @@ const postRecipe = async (
   return req;
 };
 
-const jpeg = (size = 100) => ({
-  buffer: Buffer.alloc(size, 1),
+const jpegBuffer = await sharp({
+  create: { width: 10, height: 10, channels: 3, background: 'red' },
+})
+  .jpeg()
+  .toBuffer();
+
+const jpeg = (buffer = jpegBuffer) => ({
+  buffer,
   filename: 'dish.jpg',
   contentType: 'image/jpeg',
 });
@@ -265,6 +272,21 @@ describe(`POST ${ROUTE}`, () => {
     expect(uploadImage).not.toHaveBeenCalled();
   });
 
+  it('returns 400 when the file content is not a real image', async () => {
+    const user = await createUser();
+    const refs = await createRecipeRefs();
+
+    const response = await postRecipe(
+      user.id,
+      validFields(refs),
+      jpeg(Buffer.from('not an image')),
+    );
+
+    expect(response.status).toBe(400);
+    expect(await prisma.recipe.count()).toBe(0);
+    expect(uploadImage).not.toHaveBeenCalled();
+  });
+
   it('returns 413 for a photo larger than 5 MB', async () => {
     const user = await createUser();
     const refs = await createRecipeRefs();
@@ -272,7 +294,7 @@ describe(`POST ${ROUTE}`, () => {
     const response = await postRecipe(
       user.id,
       validFields(refs),
-      jpeg(5 * 1024 * 1024 + 1),
+      jpeg(Buffer.alloc(5 * 1024 * 1024 + 1, 1)),
     );
 
     expect(response.status).toBe(413);

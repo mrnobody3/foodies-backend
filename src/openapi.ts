@@ -25,6 +25,7 @@ export function generateOpenApiDocument() {
       version: '1.0.0',
       description: 'Foodies REST API',
     },
-    servers: [{ url: `http://localhost:${process.env.PORT || 3000}` }],
+    // Relative: Swagger UI calls the same host it is served from (local or deployed)
+    servers: [{ url: '/' }],
   });
 }

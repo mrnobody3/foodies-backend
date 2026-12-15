@@ -39,6 +39,29 @@ export const RefreshSchema = registry.register(
   }),
 );
 
+const PublicUserSchema = registry.register(
+  'PublicUser',
+  z.object({
+    id: z.string(),
+    name: z.string(),
+    email: z.string(),
+    avatar: z.string().nullable(),
+  }),
+);
+
+const TokensSchema = registry.register(
+  'Tokens',
+  z.object({
+    accessToken: z.string(),
+    refreshToken: z.string(),
+  }),
+);
+
+const AuthResponseSchema = registry.register(
+  'AuthResponse',
+  z.object({ ...TokensSchema.shape, user: PublicUserSchema }),
+);
+
 export type RegisterBody = z.infer<typeof RegisterSchema>;
 export type LoginBody = z.infer<typeof LoginSchema>;
 export type RefreshBody = z.infer<typeof RefreshSchema>;
@@ -58,7 +81,10 @@ registry.registerPath({
     },
   },
   responses: {
-    201: { description: 'User registered successfully' },
+    201: {
+      description: 'User registered successfully',
+      content: { 'application/json': { schema: AuthResponseSchema } },
+    },
     400: { description: 'Validation error' },
     409: { description: 'Email already in use' },
     429: { description: 'Too many requests' },
@@ -80,7 +106,10 @@ registry.registerPath({
     },
   },
   responses: {
-    200: { description: 'Login successful' },
+    200: {
+      description: 'Login successful',
+      content: { 'application/json': { schema: AuthResponseSchema } },
+    },
     400: { description: 'Validation error' },
     401: { description: 'Email or password is wrong' },
     429: { description: 'Too many requests' },
@@ -102,7 +131,10 @@ registry.registerPath({
     },
   },
   responses: {
-    200: { description: 'Tokens refreshed successfully' },
+    200: {
+      description: 'Tokens refreshed successfully',
+      content: { 'application/json': { schema: TokensSchema } },
+    },
     400: { description: 'Validation error' },
     401: { description: 'Invalid or expired refresh token' },
     429: { description: 'Too many requests' },
@@ -128,7 +160,10 @@ registry.registerPath({
   summary: 'Get the current authenticated user',
   security: [{ bearerAuth: [] }],
   responses: {
-    200: { description: 'Current user retrieved successfully' },
+    200: {
+      description: 'Current user retrieved successfully',
+      content: { 'application/json': { schema: PublicUserSchema } },
+    },
     401: { description: 'Not authorized' },
   },
 });
