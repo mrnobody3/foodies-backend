@@ -21,6 +21,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "db:seed": "prisma db seed",
+    "categories:upload-thumbs": "tsx scripts/upload-category-thumbs.ts",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
