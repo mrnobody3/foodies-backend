@@ -4,6 +4,7 @@ import {
   getPopular,
   getRecipe,
   getRecipes,
+  getRandomRecipe,
   createRecipe,
 } from '../controllers/recipes.controller.ts';
 import authenticate from '../middlewares/authenticate.ts';
@@ -12,6 +13,7 @@ import { uploadSingleImage } from '../middlewares/upload.ts';
 import {
   popularRecipesQuerySchema,
   recipeFiltersQuerySchema,
+  randomRecipeQuerySchema,
   recipeIdParamsSchema,
   createRecipeSchema,
 } from '../schemas/recipes.schemas.ts';
@@ -24,6 +26,12 @@ recipesRouter.get(
   '/popular',
   validate('query', popularRecipesQuerySchema),
   getPopular,
+);
+// Must stay above /:id, otherwise "random" is treated as a recipe id
+recipesRouter.get(
+  '/random',
+  validate('query', randomRecipeQuerySchema),
+  getRandomRecipe,
 );
 recipesRouter.get('/:id', validate('params', recipeIdParamsSchema), getRecipe);
 recipesRouter.post(

@@ -29,6 +29,15 @@ export const recipeIdParamsSchema = z.object({
 export type RecipeFiltersQuery = z.infer<typeof recipeFiltersQuerySchema>;
 export type RecipeIdParams = z.infer<typeof recipeIdParamsSchema>;
 
+// GET /recipes/random: the same optional filters as the list, no pagination
+export const randomRecipeQuerySchema = recipeFiltersQuerySchema.pick({
+  category: true,
+  ingredient: true,
+  area: true,
+});
+
+export type RandomRecipeQuery = z.infer<typeof randomRecipeQuerySchema>;
+
 // GET /recipes/popular?limit=4 (1..12, default 4 as in the design)
 export const popularRecipesQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(12).default(4),
@@ -231,5 +240,23 @@ registry.registerPath({
     401: { description: 'Not authorized' },
     403: { description: 'The recipe belongs to another user' },
     404: { description: 'Recipe not found' },
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/recipes/random',
+  tags: ['Recipes'],
+  summary: 'Get a random recipe',
+  description:
+    'Answers "What should I cook today?": returns the id of a random recipe. Optional filters work the same way as in the recipes list.',
+  request: { query: randomRecipeQuerySchema },
+  responses: {
+    200: {
+      description: 'Id of a random recipe',
+      content: { 'application/json': { schema: z.object({ id: z.string() }) } },
+    },
+    400: { description: 'Invalid filter id' },
+    404: { description: 'No recipes match the filters' },
   },
 });

@@ -44,6 +44,24 @@ const recipeDetailsSelect = {
   },
 } satisfies Prisma.RecipeSelect;
 
+type RecipeFilters = Pick<
+  RecipeFiltersQuery,
+  'category' | 'ingredient' | 'area'
+>;
+
+// Shared by the recipes list and the random recipe, so both filter the same way
+const buildRecipeFiltersWhere = ({
+  category,
+  ingredient,
+  area,
+}: RecipeFilters): Prisma.RecipeWhereInput => ({
+  categoryId: category,
+  areaId: area,
+  ...(ingredient && {
+    ingredients: { some: { ingredientId: ingredient } },
+  }),
+});
+
 export const listRecipes = async ({
   category,
   ingredient,
@@ -51,13 +69,7 @@ export const listRecipes = async ({
   page,
   limit,
 }: RecipeFiltersQuery) => {
-  const where: Prisma.RecipeWhereInput = {
-    categoryId: category,
-    areaId: area,
-    ...(ingredient && {
-      ingredients: { some: { ingredientId: ingredient } },
-    }),
-  };
+  const where = buildRecipeFiltersWhere({ category, ingredient, area });
 
   // One transaction with a single snapshot, so total always matches data
   // even if recipes are added or deleted between the two queries
@@ -235,4 +247,20 @@ export const deleteOwnRecipe = async (recipeId: string, userId: string) => {
   if (recipe.thumbId) {
     await deleteImage(recipe.thumbId);
   }
+};
+
+// GET /recipes/random: "What should I cook today?"
+// A random offset within the filtered recipes gives every recipe the same chance.
+export const getRandomRecipeId = async (filters: RecipeFilters) => {
+  const where = buildRecipeFiltersWhere(filters);
+  const total = await prisma.recipe.count({ where });
+
+  if (total === 0) return null;
+
+  return prisma.recipe.findFirst({
+    where,
+    select: { id: true },
+    orderBy: { id: 'asc' },
+    skip: Math.floor(Math.random() * total),
+  });
 };
