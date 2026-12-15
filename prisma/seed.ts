@@ -82,13 +82,26 @@ const seed = async (): Promise<void> => {
   const categories = readCsv('2_categories.csv').map((r) => ({
     id: r.id,
     name: r.name.trim(),
+    thumb: orNull(r.thumb),
   }));
-  inserted.categories = (
-    await prisma.category.createMany({
-      data: categories,
-      skipDuplicates: true,
-    })
-  ).count;
+
+  const existingCategoryIds = new Set(
+    (await prisma.category.findMany({ select: { id: true } })).map(
+      ({ id }) => id,
+    ),
+  );
+  await prisma.$transaction(
+    categories.map(({ id, name, thumb }) =>
+      prisma.category.upsert({
+        where: { id },
+        create: { id, name, thumb },
+        update: { thumb },
+      }),
+    ),
+  );
+  inserted.categories = categories.filter(
+    ({ id }) => !existingCategoryIds.has(id),
+  ).length;
 
   // 3. Ingredients
   const ingredients = readCsv('3_ingredients.csv').map((r) => ({

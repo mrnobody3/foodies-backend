@@ -63,6 +63,24 @@ describe('Cloudinary upload service', () => {
     );
   });
 
+  it('stores the image under a fixed public_id and overwrites it', async () => {
+    mockUploadStream(undefined, {
+      secure_url: 'https://res.cloudinary.com/demo/foodies/categories/beef.jpg',
+      public_id: 'foodies/categories/beef',
+    });
+
+    await uploadImage(Buffer.from('x'), CLOUDINARY_FOLDERS.categories, 'beef');
+
+    expect(cloudinary.uploader.upload_stream).toHaveBeenCalledWith(
+      expect.objectContaining({
+        folder: 'foodies/categories',
+        public_id: 'beef',
+        overwrite: true,
+      }),
+      expect.any(Function),
+    );
+  });
+
   it('rejects with 502 when Cloudinary returns an error', async () => {
     mockUploadStream(new Error('Invalid cloud_name'));
 

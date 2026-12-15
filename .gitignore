@@ -27,3 +27,4 @@ dist/
 # Local scratch / raw source data (seed CSVs live in prisma/seed-data/)
 temp/
 __MACOSX/
+/prisma/seed-data/category-images/

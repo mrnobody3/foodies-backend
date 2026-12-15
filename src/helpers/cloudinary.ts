@@ -12,6 +12,7 @@ cloudinary.config({
 export const CLOUDINARY_FOLDERS = {
   recipes: 'foodies/recipes',
   avatars: 'foodies/avatars',
+  categories: 'foodies/categories',
 } as const;
 
 export interface UploadedImage {
@@ -26,12 +27,14 @@ export interface UploadedImage {
 export const uploadImage = (
   buffer: Buffer,
   folder: string,
+  publicId?: string,
 ): Promise<UploadedImage> =>
   new Promise((resolve, reject) => {
     const stream = cloudinary.uploader.upload_stream(
       {
         folder,
         resource_type: 'image',
+        ...(publicId && { public_id: publicId, overwrite: true }),
         transformation: [
           { width: 1200, crop: 'limit', fetch_format: 'auto', quality: 'auto' },
         ],
