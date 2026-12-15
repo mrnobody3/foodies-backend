@@ -7,6 +7,7 @@ import type {
 import { HttpError } from '../helpers/HttpError.ts';
 import { paginate, toSkipTake } from '../helpers/pagination.ts';
 import { generateId } from '../helpers/generateId.ts';
+import { assertValidImage } from '../helpers/assertValidImage.ts';
 import {
   CLOUDINARY_FOLDERS,
   deleteImage,
@@ -164,6 +165,7 @@ export const createRecipe = async (
   file?: Express.Multer.File,
 ) => {
   await assertRecipeRefsExist(body);
+  if (file) await assertValidImage(file);
 
   const image: UploadedImage | null = file
     ? await uploadImage(file.buffer, CLOUDINARY_FOLDERS.recipes)

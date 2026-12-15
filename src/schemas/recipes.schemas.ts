@@ -1,7 +1,10 @@
 import { z } from 'zod';
 import { registry } from '../openapi.ts';
 import { objectIdSchema } from './common.schemas.ts';
-import { paginationQuerySchema } from './pagination.schemas.ts';
+import {
+  paginatedResponseSchema,
+  paginationQuerySchema,
+} from './pagination.schemas.ts';
 
 const objectId = objectIdSchema;
 
@@ -12,11 +15,10 @@ const optionalObjectId = z.preprocess(
   objectId.optional(),
 );
 
-// GET /recipes: filters by id + shared server-side pagination (?page=1&limit=9)
 export const recipeFiltersQuerySchema = z.object({
-  category: optionalObjectId,
-  ingredient: optionalObjectId,
-  area: optionalObjectId,
+  category: optionalObjectId.openapi({ example: '6462a6cd4c3d0ddd28897f8f' }),
+  ingredient: optionalObjectId.openapi({ example: '640c2dd963a319ea671e367e' }),
+  area: optionalObjectId.openapi({ example: '6462a6f04c3d0ddd28897fa1' }),
   ...paginationQuerySchema.shape,
 });
 
@@ -33,6 +35,108 @@ export const popularRecipesQuerySchema = z.object({
 });
 
 export type PopularRecipesQuery = z.infer<typeof popularRecipesQuerySchema>;
+
+// ---------- Responses ----------
+
+const RecipeOwnerSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  avatar: z.string().nullable(),
+});
+
+const RecipeCardSchema = registry.register(
+  'RecipeCard',
+  z.object({
+    id: z.string(),
+    title: z.string(),
+    description: z.string(),
+    thumb: z.string().nullable(),
+    owner: RecipeOwnerSchema,
+  }),
+);
+
+const RecipeDetailsSchema = registry.register(
+  'RecipeDetails',
+  z.object({
+    id: z.string(),
+    title: z.string(),
+    description: z.string(),
+    instructions: z.string(),
+    time: z.number().int().openapi({ description: 'Cooking time in minutes' }),
+    thumb: z.string().nullable(),
+    category: z.object({ id: z.string(), name: z.string() }),
+    area: z.object({ id: z.string(), name: z.string() }),
+    owner: RecipeOwnerSchema,
+    ingredients: z.array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        img: z.string().nullable(),
+        measure: z.string(),
+      }),
+    ),
+  }),
+);
+
+// ---------- Public GET endpoints ----------
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/recipes',
+  tags: ['Recipes'],
+  summary: 'Search recipes',
+  description:
+    'Recipes filtered by category, ingredient and area ids (all optional, combined with AND), sorted by title, with server-side pagination.',
+  request: { query: recipeFiltersQuerySchema },
+  responses: {
+    200: {
+      description: 'A page of recipes (data is empty if none match)',
+      content: {
+        'application/json': {
+          schema: paginatedResponseSchema(RecipeCardSchema),
+        },
+      },
+    },
+    400: { description: 'Invalid filter id or pagination params' },
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/recipes/popular',
+  tags: ['Recipes'],
+  summary: 'Get popular recipes',
+  description:
+    'Recipes added to favorites by the most users, most popular first. If there are not enough, the list is filled with the newest recipes.',
+  request: { query: popularRecipesQuerySchema },
+  responses: {
+    200: {
+      description: 'Popular recipes',
+      content: {
+        'application/json': {
+          schema: z.object({ data: z.array(RecipeCardSchema) }),
+        },
+      },
+    },
+    400: { description: 'Invalid limit' },
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/api/recipes/{id}',
+  tags: ['Recipes'],
+  summary: 'Get recipe details',
+  request: { params: recipeIdParamsSchema },
+  responses: {
+    200: {
+      description: 'Recipe details',
+      content: { 'application/json': { schema: RecipeDetailsSchema } },
+    },
+    400: { description: 'Invalid recipe id' },
+    404: { description: 'Recipe not found' },
+  },
+});
 
 // ---------- POST /api/recipes ----------
 
@@ -99,13 +203,17 @@ registry.registerPath({
     },
   },
   responses: {
-    201: { description: 'Recipe created' },
+    201: {
+      description: 'Recipe created',
+      content: { 'application/json': { schema: RecipeDetailsSchema } },
+    },
     400: {
       description:
-        'Validation error, wrong file type or unknown category / area / ingredient',
+        'Validation error, invalid image or unknown category / area / ingredient',
     },
     401: { description: 'Not authorized' },
     413: { description: 'File is too large (max 5 MB)' },
+    502: { description: 'Image upload failed' },
   },
 });
 registry.registerPath({
