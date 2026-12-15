@@ -25,6 +25,12 @@ export const errorHandler = (
   let status = err.status ?? err.statusCode ?? 500;
   let message = err.message || 'Internal Server Error';
 
+  // Request body larger than the express.json() limit
+  if (err.type === 'entity.too.large') {
+    status = 413;
+    message = 'Request body is too large';
+  }
+
   // Malformed JSON body (thrown by express.json())
   if (err.type === 'entity.parse.failed') {
     status = 400;

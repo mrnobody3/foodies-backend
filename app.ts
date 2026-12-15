@@ -2,6 +2,7 @@ import { env } from './src/config/env.ts';
 
 import express from 'express';
 import cors from 'cors';
+import helmet from 'helmet';
 import morgan from 'morgan';
 import cookieParser from 'cookie-parser';
 import swaggerUi from 'swagger-ui-express';
@@ -9,6 +10,7 @@ import swaggerUi from 'swagger-ui-express';
 import apiRouter from './src/routes/index.ts';
 import { notFound } from './src/middlewares/notFound.ts';
 import { errorHandler } from './src/middlewares/errorHandler.ts';
+import { apiLimiter } from './src/middlewares/rateLimit.ts';
 import { generateOpenApiDocument } from './src/openapi.ts';
 import prisma, { checkDatabaseConnection } from './prisma/client.ts';
 
@@ -23,16 +25,18 @@ const app = express();
 // Configure TRUST_PROXY to match the deployment (e.g. 1 hop on Render/Nginx).
 app.set('trust proxy', env.TRUST_PROXY);
 
-// 1. Logging & CORS
+// 1. Security headers, logging & CORS
+app.use(helmet());
 app.use(morgan(env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 app.use(cors({ origin: corsOrigin }));
 
 // 2. Body parsers
-app.use(express.json());
+// Explicit body size limit: larger JSON bodies are rejected with 413
+app.use(express.json({ limit: '100kb' }));
 app.use(cookieParser());
 
 // 3. Routes
-app.use('/api', apiRouter);
+app.use('/api', apiLimiter, apiRouter);
 app.use(
   '/api-docs',
   swaggerUi.serve,
