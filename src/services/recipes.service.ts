@@ -251,16 +251,24 @@ export const deleteOwnRecipe = async (recipeId: string, userId: string) => {
 
 // GET /recipes/random: "What should I cook today?"
 // A random offset within the filtered recipes gives every recipe the same chance.
+// Count and pick run in one RepeatableRead snapshot (as in listRecipes): a recipe
+// deleted in between can't push the offset past the last row and cause a false 404.
 export const getRandomRecipeId = async (filters: RecipeFilters) => {
   const where = buildRecipeFiltersWhere(filters);
-  const total = await prisma.recipe.count({ where });
 
-  if (total === 0) return null;
+  return prisma.$transaction(
+    async (tx) => {
+      const total = await tx.recipe.count({ where });
 
-  return prisma.recipe.findFirst({
-    where,
-    select: { id: true },
-    orderBy: { id: 'asc' },
-    skip: Math.floor(Math.random() * total),
-  });
+      if (total === 0) return null;
+
+      return tx.recipe.findFirst({
+        where,
+        select: { id: true },
+        orderBy: { id: 'asc' },
+        skip: Math.floor(Math.random() * total),
+      });
+    },
+    { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+  );
 };
