@@ -51,3 +51,15 @@ export const refreshLimiter = createRateLimiter({
   ...REFRESH_RATE_LIMIT,
   skip: skipInTests,
 });
+
+// General limit for the whole /api: basic protection against request floods (DoS).
+// Generous enough for normal browsing (~10 requests per page view).
+export const API_RATE_LIMIT = {
+  windowMs: 15 * 60 * 1000,
+  limit: 500,
+};
+
+export const apiLimiter = createRateLimiter({
+  ...API_RATE_LIMIT,
+  skip: skipInTests,
+});
