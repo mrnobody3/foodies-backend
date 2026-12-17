@@ -7,6 +7,7 @@ import {
   getRecipeById,
   listRecipes,
   createRecipe as createRecipeService,
+  updateOwnRecipe,
 } from '../services/recipes.service.ts';
 import type {
   PopularRecipesQuery,
@@ -14,6 +15,7 @@ import type {
   RandomRecipeQuery,
   RecipeIdParams,
   CreateRecipeBody,
+  UpdateRecipeBody,
 } from '../schemas/recipes.schemas.ts';
 
 export const getRecipes = async (_req: Request, res: Response) => {
@@ -46,6 +48,15 @@ export const createRecipe = async (req: Request, res: Response) => {
   const recipe = await createRecipeService(req.user!.id, body, req.file);
 
   res.status(201).json(recipe);
+};
+
+export const updateRecipe = async (req: Request, res: Response) => {
+  const { id } = res.locals.params as RecipeIdParams;
+  const body = res.locals.body as UpdateRecipeBody;
+
+  const recipe = await updateOwnRecipe(id, req.user!.id, body, req.file);
+
+  res.status(200).json(recipe);
 };
 
 export const deleteRecipe = async (req: Request, res: Response) => {

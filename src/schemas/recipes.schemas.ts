@@ -184,6 +184,14 @@ export const createRecipeSchema = z.object({
 
 export type CreateRecipeBody = z.infer<typeof createRecipeSchema>;
 
+// ---------- PATCH /api/recipes/:id ----------
+// Every field is optional; a request must change at least one of them (or the
+// photo). Ingredients, when sent, replace the whole list. The default lets an
+// empty request body through so the service answers with "Nothing to update".
+export const updateRecipeSchema = createRecipeSchema.partial().default({});
+
+export type UpdateRecipeBody = z.infer<typeof updateRecipeSchema>;
+
 const createRecipeFormSchema = createRecipeSchema.extend({
   ingredients: z.string().openapi({
     description: 'JSON string: array of `{ id, measure }`, at least one item',
@@ -223,6 +231,35 @@ registry.registerPath({
     401: { description: 'Not authorized' },
     413: { description: 'File is too large (max 5 MB)' },
     502: { description: 'Image upload failed' },
+  },
+});
+const updateRecipeFormSchema = createRecipeFormSchema.partial();
+
+registry.registerPath({
+  method: 'patch',
+  path: '/api/recipes/{id}',
+  tags: ['Recipes'],
+  summary: 'Update own recipe',
+  description:
+    'multipart/form-data with any subset of the recipe fields. Only the author can edit a recipe. A new photo (optional) replaces the old one in Cloudinary; sending `ingredients` replaces the whole list. Returns the updated recipe in the same shape as GET /api/recipes/{id}.',
+  security: [{ bearerAuth: [] }],
+  request: {
+    params: recipeIdParamsSchema,
+    body: {
+      required: true,
+      content: { 'multipart/form-data': { schema: updateRecipeFormSchema } },
+    },
+  },
+  responses: {
+    200: { description: 'Recipe updated' },
+    400: {
+      description:
+        'Validation error, nothing to update, wrong file type or unknown category / area / ingredient',
+    },
+    401: { description: 'Not authorized' },
+    403: { description: 'The recipe belongs to another user' },
+    404: { description: 'Recipe not found' },
+    413: { description: 'File is too large (max 5 MB)' },
   },
 });
 registry.registerPath({
