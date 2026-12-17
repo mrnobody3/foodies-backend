@@ -3,6 +3,7 @@ import { Prisma } from '../../generated/prisma/client.ts';
 import type {
   CreateRecipeBody,
   RecipeFiltersQuery,
+  UpdateRecipeBody,
 } from '../schemas/recipes.schemas.ts';
 import { HttpError } from '../helpers/HttpError.ts';
 import { generateId } from '../helpers/generateId.ts';
@@ -131,25 +132,37 @@ export const getPopularRecipes = async (limit: number) => {
 
 // ---------- Create ----------
 
+// Validates the recipe's related records. Each ref is optional, so the same
+// check serves both create (all present) and update (any subset).
 const assertRecipeRefsExist = async ({
   category,
   area,
   ingredients,
-}: CreateRecipeBody) => {
-  const ingredientIds = ingredients.map(({ id }) => id);
+}: Partial<CreateRecipeBody>) => {
+  const ingredientIds = ingredients?.map(({ id }) => id) ?? [];
 
   const [foundCategory, foundArea, ingredientsCount] = await Promise.all([
-    prisma.category.findUnique({
-      where: { id: category },
-      select: { id: true },
-    }),
-    prisma.area.findUnique({ where: { id: area }, select: { id: true } }),
-    prisma.ingredient.count({ where: { id: { in: ingredientIds } } }),
+    category !== undefined
+      ? prisma.category.findUnique({
+          where: { id: category },
+          select: { id: true },
+        })
+      : null,
+    area !== undefined
+      ? prisma.area.findUnique({ where: { id: area }, select: { id: true } })
+      : null,
+    ingredients !== undefined
+      ? prisma.ingredient.count({ where: { id: { in: ingredientIds } } })
+      : 0,
   ]);
 
-  if (!foundCategory) throw new HttpError(400, 'Category not found');
-  if (!foundArea) throw new HttpError(400, 'Area not found');
-  if (ingredientsCount !== ingredientIds.length) {
+  if (category !== undefined && !foundCategory) {
+    throw new HttpError(400, 'Category not found');
+  }
+  if (area !== undefined && !foundArea) {
+    throw new HttpError(400, 'Area not found');
+  }
+  if (ingredients !== undefined && ingredientsCount !== ingredientIds.length) {
     throw new HttpError(400, 'Some ingredients not found');
   }
 };
@@ -194,6 +207,95 @@ export const createRecipe = async (
 
   return getRecipeById(id);
 };
+
+// ---------- Update ----------
+
+/**
+ * Updates a recipe owned by `userId` with any subset of its fields.
+ * Only the author may edit (403 otherwise). A new photo replaces the old one
+ * in Cloudinary; sending `ingredients` replaces the whole list. Scalar changes
+ * and the ingredients swap run in one transaction, so a failure leaves the
+ * recipe untouched.
+ */
+export const updateOwnRecipe = async (
+  recipeId: string,
+  userId: string,
+  body: UpdateRecipeBody,
+  file?: Express.Multer.File,
+) => {
+  if (Object.keys(body).length === 0 && !file) {
+    throw new HttpError(400, 'Nothing to update');
+  }
+
+  const existing = await prisma.recipe.findUnique({
+    where: { id: recipeId },
+    select: { ownerId: true, thumbId: true },
+  });
+
+  if (!existing) {
+    throw new HttpError(404, 'Recipe not found');
+  }
+
+  if (existing.ownerId !== userId) {
+    throw new HttpError(403, 'You can edit only your own recipes');
+  }
+
+  await assertRecipeRefsExist(body);
+
+  const { category, area, ingredients, ...fields } = body;
+
+  const image: UploadedImage | null = file
+    ? await uploadImage(file.buffer, CLOUDINARY_FOLDERS.recipes)
+    : null;
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      const data: Prisma.RecipeUncheckedUpdateManyInput = { ...fields };
+      if (category !== undefined) data.categoryId = category;
+      if (area !== undefined) data.areaId = area;
+      if (image) {
+        data.thumb = image.url;
+        data.thumbId = image.publicId;
+      }
+
+      // ownerId in the filter keeps the ownership check and the update atomic;
+      // count 0 means the recipe was deleted by a concurrent request.
+      if (Object.keys(data).length > 0) {
+        const { count } = await tx.recipe.updateMany({
+          where: { id: recipeId, ownerId: userId },
+          data,
+        });
+        if (count === 0) {
+          throw new HttpError(404, 'Recipe not found');
+        }
+      }
+
+      // Replace the whole ingredients list. The FK on recipe_ingredients guards
+      // against a concurrently deleted recipe (the insert would fail).
+      if (ingredients !== undefined) {
+        await tx.recipeIngredient.deleteMany({ where: { recipeId } });
+        await tx.recipeIngredient.createMany({
+          data: ingredients.map(({ id: ingredientId, measure }) => ({
+            recipeId,
+            ingredientId,
+            measure,
+          })),
+        });
+      }
+    });
+  } catch (error) {
+    if (image) await deleteImage(image.publicId);
+    throw error;
+  }
+
+  // Photo replaced: remove the old one (best effort, the update is committed).
+  if (image && existing.thumbId) {
+    await deleteImage(existing.thumbId);
+  }
+
+  return getRecipeById(recipeId);
+};
+
 /**
  * Deletes a recipe owned by `userId`.
  * recipe_ingredients and favorites rows are removed by the DB (ON DELETE

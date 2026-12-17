@@ -5,6 +5,7 @@ import {
   getRecipe,
   getRecipes,
   createRecipe,
+  updateRecipe,
 } from '../controllers/recipes.controller.ts';
 import authenticate from '../middlewares/authenticate.ts';
 import { validate } from '../middlewares/validate.ts';
@@ -14,6 +15,7 @@ import {
   recipeFiltersQuerySchema,
   recipeIdParamsSchema,
   createRecipeSchema,
+  updateRecipeSchema,
 } from '../schemas/recipes.schemas.ts';
 
 const recipesRouter = Router();
@@ -32,6 +34,14 @@ recipesRouter.post(
   uploadSingleImage('thumb'),
   validate('body', createRecipeSchema),
   createRecipe,
+);
+recipesRouter.patch(
+  '/:id',
+  authenticate,
+  uploadSingleImage('thumb'),
+  validate('params', recipeIdParamsSchema),
+  validate('body', updateRecipeSchema),
+  updateRecipe,
 );
 recipesRouter.delete(
   '/:id',
