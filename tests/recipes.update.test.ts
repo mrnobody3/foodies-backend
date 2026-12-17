@@ -344,4 +344,53 @@ describe('PATCH /api/recipes/:id', () => {
     expect(response.status).toBe(404);
     expect(deleteImage).toHaveBeenCalledWith(PHOTO.publicId);
   });
+
+  it('returns 409 and keeps both photos when the photo was replaced concurrently', async () => {
+    const owner = await createUser();
+    const recipe = await createRecipe(owner.id, await createRecipeRefs(), {
+      thumb: 'https://res.cloudinary.com/demo/old.jpg',
+      thumbId: 'foodies/recipes/old',
+    });
+    vi.mocked(uploadImage).mockImplementationOnce(async () => {
+      await prisma.recipe.update({
+        where: { id: recipe.id },
+        data: {
+          thumb: 'https://res.cloudinary.com/demo/other.jpg',
+          thumbId: 'foodies/recipes/other',
+        },
+      });
+      return PHOTO;
+    });
+
+    const response = await patchRecipe(owner.id, recipe.id, {}, jpeg());
+
+    expect(response.status).toBe(409);
+    expect(deleteImage).toHaveBeenCalledTimes(1);
+    expect(deleteImage).toHaveBeenCalledWith(PHOTO.publicId);
+    const saved = await prisma.recipe.findUniqueOrThrow({
+      where: { id: recipe.id },
+    });
+    expect(saved.thumbId).toBe('foodies/recipes/other');
+  });
+
+  it('returns 404 for an ingredients-only update of a concurrently deleted recipe', async () => {
+    const owner = await createUser();
+    const refs = await createRecipeRefs();
+    const recipe = await createRecipe(owner.id, refs);
+    const original = prisma.$transaction.bind(prisma);
+    const spy = vi
+      .spyOn(prisma, '$transaction')
+      .mockImplementationOnce(async (...args: Parameters<typeof original>) => {
+        await prisma.recipe.delete({ where: { id: recipe.id } });
+        return original(...args);
+      });
+
+    const response = await patchRecipe(owner.id, recipe.id, {
+      ingredients: JSON.stringify([{ id: refs.ingredient.id, measure: '1' }]),
+    });
+    spy.mockRestore();
+
+    expect(response.status).toBe(404);
+    expect(response.body).toMatchObject({ message: 'Recipe not found' });
+  });
 });

@@ -250,7 +250,10 @@ export const updateOwnRecipe = async (
 
   try {
     await prisma.$transaction(async (tx) => {
-      const data: Prisma.RecipeUncheckedUpdateManyInput = { ...fields };
+      const data: Prisma.RecipeUncheckedUpdateManyInput = {
+        ...fields,
+        updatedAt: new Date(),
+      };
       if (category !== undefined) data.categoryId = category;
       if (area !== undefined) data.areaId = area;
       if (image) {
@@ -258,20 +261,24 @@ export const updateOwnRecipe = async (
         data.thumbId = image.publicId;
       }
 
-      // ownerId in the filter keeps the ownership check and the update atomic;
-      // count 0 means the recipe was deleted by a concurrent request.
-      if (Object.keys(data).length > 0) {
-        const { count } = await tx.recipe.updateMany({
-          where: { id: recipeId, ownerId: userId },
-          data,
-        });
-        if (count === 0) {
-          throw new HttpError(404, 'Recipe not found');
-        }
+      const { count } = await tx.recipe.updateMany({
+        where: {
+          id: recipeId,
+          ownerId: userId,
+          ...(image && { thumbId: existing.thumbId }),
+        },
+        data,
+      });
+      if (count === 0) {
+        const stillExists = await tx.recipe.count({ where: { id: recipeId } });
+        throw stillExists
+          ? new HttpError(
+              409,
+              'Recipe was changed by another request, try again',
+            )
+          : new HttpError(404, 'Recipe not found');
       }
 
-      // Replace the whole ingredients list. The FK on recipe_ingredients guards
-      // against a concurrently deleted recipe (the insert would fail).
       if (ingredients !== undefined) {
         await tx.recipeIngredient.deleteMany({ where: { recipeId } });
         await tx.recipeIngredient.createMany({
