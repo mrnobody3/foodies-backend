@@ -36,7 +36,7 @@ const parseSeconds = (
 
 export const env = {
   PORT: Number(process.env.PORT) || 3000,
-  NODE_ENV: process.env.NODE_ENV || 'development',
+  NODE_ENV: process.env.NODE_ENV || 'production',
   CORS_ORIGIN: process.env.CORS_ORIGIN || '*',
   TRUST_PROXY: parseTrustProxy(process.env.TRUST_PROXY),
   JWT_SECRET: process.env.JWT_SECRET || '',

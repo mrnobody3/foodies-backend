@@ -161,7 +161,7 @@ router.post(
 | Змінна               | Опис                                                                  | За замовчуванням |
 | -------------------- | --------------------------------------------------------------------- | ---------------- |
 | `PORT`               | Порт сервера                                                          | `3000`           |
-| `NODE_ENV`           | `development` / `production`. У `development` помилки містять `stack` | `development`    |
+| `NODE_ENV`           | `development` / `production`. У `development` помилки містять `stack` | `production`     |
 | `CORS_ORIGIN`        | Дозволені origin через кому, або `*`                                  | `*`              |
 | `DATABASE_URL`       | Рядок підключення до PostgreSQL (**обов'язкова**)                     | —                |
 | `JWT_SECRET`         | Секрет для підпису JWT                                                | —                |
