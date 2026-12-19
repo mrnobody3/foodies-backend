@@ -8,7 +8,12 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CSV_PATH = path.join(ROOT, 'prisma/seed-data/2_categories.csv');
 const EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp'];
 
-type Row = { id: string; name: string; thumb?: string };
+type Row = {
+  id: string;
+  name: string;
+  thumb?: string;
+  description?: string;
+};
 
 const slugOf = (name: string): string =>
   name.trim().toLowerCase().replace(/\s+/g, '-');
@@ -48,11 +53,18 @@ const main = async (): Promise<void> => {
     console.log(`  ✓ ${row.name} → ${url}`);
   }
 
-  const lines = rows.map(
-    ({ id, name, thumb }) =>
-      `"${id}",${csvCell(name.trim())},${csvCell(thumb?.trim() ?? '')}`,
+  const lines = rows.map(({ id, name, thumb, description }) =>
+    [
+      `"${id}"`,
+      csvCell(name.trim()),
+      csvCell(thumb?.trim() ?? ''),
+      csvCell(description?.trim() ?? ''),
+    ].join(','),
   );
-  writeFileSync(CSV_PATH, ['"id","name","thumb"', ...lines, ''].join('\n'));
+  writeFileSync(
+    CSV_PATH,
+    ['"id","name","thumb","description"', ...lines, ''].join('\n'),
+  );
 
   console.log(
     `Uploaded ${rows.length - missing.length}/${rows.length}, CSV updated.`,

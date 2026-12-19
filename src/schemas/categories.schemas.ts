@@ -9,6 +9,11 @@ const CategorySchema = registry.register(
     id: objectIdSchema,
     name: z.string(),
     thumb: z.string().nullable(),
+    description: z.string().nullable().openapi({
+      description: 'Subtitle shown under the category title',
+      example:
+        'Discover chicken dishes for every day and every occasion: from crispy roasts and juicy grilled fillets to comforting stews and spicy curries full of flavour.',
+    }),
   }),
 );
 

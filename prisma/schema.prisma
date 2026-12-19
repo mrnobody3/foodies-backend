@@ -51,9 +51,10 @@ model RefreshToken {
 }
 
 model Category {
-  id    String  @id @db.VarChar(24)
-  name  String  @unique
-  thumb String?
+  id          String  @id @db.VarChar(24)
+  name        String  @unique
+  thumb       String?
+  description String?
 
   recipes Recipe[]
 

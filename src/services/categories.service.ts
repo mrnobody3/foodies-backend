@@ -6,6 +6,7 @@ export const getCategories = async () => {
       id: true,
       name: true,
       thumb: true,
+      description: true,
     },
     orderBy: {
       name: 'asc',

@@ -11,12 +11,14 @@ describe('GET /api/categories', () => {
       id: generateId(),
       name: 'Dessert',
       thumb: 'https://example.com/dessert.jpg',
+      description: 'Sweet treats for every occasion.',
     };
 
     const beef = {
       id: generateId(),
       name: 'Beef',
       thumb: null,
+      description: null,
     };
 
     await prisma.category.createMany({
