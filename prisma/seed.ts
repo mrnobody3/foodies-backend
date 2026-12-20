@@ -83,6 +83,7 @@ const seed = async (): Promise<void> => {
     id: r.id,
     name: r.name.trim(),
     thumb: orNull(r.thumb),
+    description: orNull(r.description),
   }));
 
   const existingCategoryIds = new Set(
@@ -91,11 +92,11 @@ const seed = async (): Promise<void> => {
     ),
   );
   await prisma.$transaction(
-    categories.map(({ id, name, thumb }) =>
+    categories.map(({ id, name, thumb, description }) =>
       prisma.category.upsert({
         where: { id },
-        create: { id, name, thumb },
-        update: { thumb },
+        create: { id, name, thumb, description },
+        update: { thumb, description },
       }),
     ),
   );
